@@ -1,0 +1,14 @@
+# OS
+Thumbs.db
+.DS_Store
+
+# Editors
+.vscode/
+.idea/
+*.swp
+
+# Project working files (kept local — not part of the published repo)
+context/
+CLAUDE.md
+.claude/
+*.pkt
