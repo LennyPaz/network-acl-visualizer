@@ -9,6 +9,4 @@ Thumbs.db
 
 # Project working files (kept local — not part of the published repo)
 context/
-CLAUDE.md
-.claude/
 *.pkt
