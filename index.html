@@ -3,7 +3,10 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Network Segmentation — VLANs + Extended ACLs</title>
+<title>Six networks, one router, in 3D</title>
+<meta name="description" content="Pick two devices, press Ping and watch a Cisco router read its rules line by line. A 3D simulation of the six networks (VLANs) Lenny Paz set up in Packet Tracer." />
+<meta name="theme-color" content="#05070d" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2305070d'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%2360a5fa'/%3E%3C/svg%3E">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -19,359 +22,455 @@
   --border:rgba(255,255,255,0.08);
   --border-strong:rgba(255,255,255,0.16);
   --text:#e8ecf5;
-  --text-dim:#9aa3b8;
-  --text-mute:#5b6479;
+  --text-dim:#aab3c7;
+  --text-mute:#8b95ad;
   --accent:#60a5fa;
   --accent-glow:rgba(96,165,250,0.45);
   --ok:#22c55e;
-  --deny:#ef4444;
+  --deny:#f87171;
   --warn:#facc15;
-  --vlan-10:#3b82f6;
-  --vlan-20:#22c55e;
-  --vlan-30:#f97316;
-  --vlan-40:#a855f7;
-  --vlan-50:#ef4444;
-  --vlan-60:#94a3b8;
   --mono:'JetBrains Mono',ui-monospace,Menlo,monospace;
   --sans:'Inter',ui-sans-serif,system-ui,sans-serif;
   --shadow:0 8px 32px rgba(0,0,0,.45), 0 1px 0 rgba(255,255,255,.04) inset;
+  --left:282px;     /* the side panels */
+  --right:340px;
 }
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;-webkit-font-smoothing:antialiased}
+[hidden]{display:none !important}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
 body{background:var(--bg-grad)}
-button{font-family:inherit;cursor:pointer;background:none;border:none;color:inherit;outline:none}
-select{font-family:inherit;color:inherit}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:none;min-height:44px;touch-action:manipulation}
+a{color:var(--text-dim);text-decoration-color:rgba(255,255,255,.3);text-underline-offset:3px}
+a:hover{color:var(--text)}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
 
 #stage{position:fixed;inset:0;z-index:0}
-#stage canvas{display:block;width:100%;height:100%}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none}
 #labels{position:fixed;inset:0;pointer-events:none;z-index:1}
-#labels > *{pointer-events:auto}
 
 /* ===== TOP BAR ===== */
 #topbar{
   position:fixed;top:14px;left:14px;right:14px;z-index:20;
-  display:flex;align-items:center;justify-content:space-between;
-  padding:12px 18px;
+  display:flex;align-items:center;justify-content:space-between;gap:16px;
+  padding:6px 8px 6px 18px;
   background:var(--panel);backdrop-filter:blur(var(--blur)) saturate(140%);-webkit-backdrop-filter:blur(var(--blur)) saturate(140%);
   border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);
 }
-#topbar h1{font-size:15px;font-weight:600;letter-spacing:.2px;display:flex;align-items:center;gap:10px}
-#topbar h1 .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px var(--accent-glow)}
+#topbar h1{font-size:15px;font-weight:600;letter-spacing:.2px;line-height:1.25;display:flex;align-items:center;gap:10px}
+#topbar h1 .name{text-wrap:balance}
+#topbar h1 .dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px var(--accent-glow)}
 #topbar h1 .sub{color:var(--text-dim);font-weight:400;font-family:var(--mono);font-size:12px;margin-left:6px}
-#modeSwitch{display:flex;background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:10px;padding:3px;gap:2px}
-#modeSwitch button{padding:7px 16px;border-radius:8px;font-size:12.5px;font-weight:500;color:var(--text-dim);transition:all .18s ease}
+#modeSwitch{flex:none;display:flex;background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:10px;gap:2px}
+#modeSwitch button{padding:0 16px;border-radius:9px;font-size:13px;font-weight:500;color:var(--text-dim);transition:all .18s ease}
 #modeSwitch button.active{background:var(--accent);color:#05070d;font-weight:600;box-shadow:0 0 16px var(--accent-glow)}
 #modeSwitch button:not(.active):hover{color:var(--text);background:rgba(255,255,255,.04)}
 #topControls{display:flex;gap:8px;align-items:center}
-#topControls button{padding:7px 12px;border-radius:8px;background:rgba(255,255,255,.03);border:1px solid var(--border);font-size:12px;color:var(--text-dim);transition:all .15s}
-#topControls button:hover{color:var(--text);background:rgba(255,255,255,.07);border-color:var(--border-strong)}
-#topControls button.toggled{color:var(--warn);border-color:rgba(250,204,21,.35);background:rgba(250,204,21,.08)}
-#topControls .kbd{font-family:var(--mono);font-size:10.5px;color:var(--text-mute);margin-left:6px;padding:1px 5px;border-radius:3px;background:rgba(255,255,255,.04);border:1px solid var(--border)}
+#topControls a{font-size:13px;margin-right:8px}
+.tool{padding:0 12px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid var(--border);font-size:13px;color:var(--text-dim);white-space:nowrap;transition:all .15s}
+.tool:hover{color:var(--text);background:rgba(255,255,255,.08);border-color:var(--border-strong)}
+#helpBtn .slim{display:none}
+/* the rules open from here when there's no room for the side panel */
+#rulesBtn{position:fixed;top:84px;right:14px;z-index:15;display:none;color:var(--text);background:var(--panel-strong)}
 
-/* ===== LEFT PANEL ===== */
-#leftPanel{position:fixed;left:14px;top:78px;width:282px;z-index:15;display:flex;flex-direction:column;gap:10px}
+/* ===== SIDE PANELS ===== */
+#leftPanel{position:fixed;left:14px;top:84px;width:var(--left);z-index:15;display:flex;flex-direction:column;gap:10px}
+#rightPanel{position:fixed;right:14px;top:84px;bottom:14px;width:var(--right);z-index:15;display:flex;flex-direction:column}
 .panel{
   background:var(--panel);backdrop-filter:blur(var(--blur)) saturate(140%);-webkit-backdrop-filter:blur(var(--blur)) saturate(140%);
   border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);
   padding:14px 16px;
 }
-.panel h3{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:1.2px;color:var(--text-dim);margin-bottom:10px;display:flex;align-items:center;justify-content:space-between}
-.panel h3 .badge{font-family:var(--mono);font-size:10px;background:rgba(255,255,255,.04);padding:2px 7px;border-radius:4px;color:var(--text-mute);text-transform:none;letter-spacing:0}
+.panel h2{font-size:13px;font-weight:600;color:var(--text);margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.panel h2 .badge{font-family:var(--mono);font-size:11px;font-weight:400;background:rgba(255,255,255,.04);padding:2px 7px;border-radius:4px;color:var(--text-mute)}
 
 /* legend */
 #legendPanel ul{list-style:none;display:flex;flex-direction:column;gap:6px}
-#legendPanel li{display:flex;align-items:center;gap:10px;font-size:12px;font-family:var(--mono)}
+#legendPanel li{display:flex;align-items:center;gap:10px;font-size:12px;line-height:16px;font-family:var(--mono)}
 #legendPanel .swatch{width:11px;height:11px;border-radius:3px;flex-shrink:0;box-shadow:0 0 8px currentColor;}
-#legendPanel .vname{color:var(--text);min-width:78px}
+#legendPanel .vname{color:var(--text);flex:1}
 #legendPanel .vsubnet{color:var(--text-mute);font-size:11px}
 
-/* device list — informational only, not interactive */
-#deviceListPanel ul{list-style:none;display:flex;flex-direction:column;gap:3px}
-#deviceListPanel li{display:flex;align-items:center;gap:10px;padding:5px 6px;border-radius:5px;font-family:var(--mono);font-size:11.5px}
-#deviceListPanel .dswatch{width:8px;height:8px;border-radius:50%;flex-shrink:0;box-shadow:0 0 6px currentColor}
+/* device list, only to read */
+#deviceListPanel ul{list-style:none;display:flex;flex-direction:column;gap:6px}
+#deviceListPanel li{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12px;line-height:18px;white-space:nowrap}
+#deviceListPanel .dswatch{width:8px;height:8px;margin:0 1.5px;border-radius:50%;flex-shrink:0;box-shadow:0 0 6px currentColor}
 #deviceListPanel .dname{color:var(--text);flex:1;font-weight:500}
 #deviceListPanel .dip{color:var(--text-mute);font-size:11px}
-#deviceListPanel .dvlan{color:var(--text-mute);font-size:10px;background:rgba(255,255,255,.04);padding:1px 5px;border-radius:3px}
+#deviceListPanel .dvlan{color:var(--text-mute);font-size:11px;background:rgba(255,255,255,.04);padding:0 5px;border-radius:3px}
 
-/* ===== RIGHT PANEL ===== */
-#rightPanel{position:fixed;right:14px;top:78px;bottom:230px;width:340px;z-index:15;display:flex;flex-direction:column;gap:10px}
-#aclListPanel{flex:1;display:flex;flex-direction:column;min-height:0}
-#aclListPanel .acl-scroll{overflow-y:auto;font-family:var(--mono);font-size:11.5px;line-height:1.6;flex:1;padding-right:4px}
-#aclListPanel .acl-scroll::-webkit-scrollbar{width:6px}
-#aclListPanel .acl-scroll::-webkit-scrollbar-track{background:rgba(0,0,0,.2);border-radius:3px}
-#aclListPanel .acl-scroll::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:3px}
-.acl-block{margin-bottom:14px}
+/* the access lists, in the side panel or in a dialog */
+#aclListPanel{display:flex;flex-direction:column;min-height:0}
+#aclListPanel h2{font-family:var(--mono)}
+#aclListPanel .acl-scroll{overflow-y:auto;font-family:var(--mono);font-size:12px;line-height:1.4;flex:1;min-height:0;margin:0 -6px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.2) transparent}
+.acl-block{margin-bottom:10px}
 .acl-block:last-child{margin-bottom:0}
-.acl-header{color:var(--accent);font-weight:600;font-size:11px;letter-spacing:.5px;margin-bottom:4px;text-transform:uppercase}
-.acl-header.no-acl{color:var(--text-mute)}
-.acl-rule{padding:3px 8px;color:var(--text-dim);border-radius:4px;display:flex;justify-content:space-between;gap:10px;transition:background .15s}
-.acl-rule .rid{color:var(--text-mute);min-width:18px}
-.acl-rule .ract.permit{color:var(--ok);font-weight:500}
-.acl-rule .ract.deny{color:var(--deny);font-weight:500}
-.acl-rule .rmatch{color:var(--text-mute);font-size:10.5px;text-align:right;flex-shrink:0;min-width:80px}
+.acl-header{color:var(--accent);font-weight:500;font-size:12px;margin:0 6px 2px;display:flex;justify-content:space-between;gap:10px}
+.acl-header span{color:var(--text-mute);font-weight:400;font-size:11px}
+.acl-rule{padding:2px 6px;color:var(--text);border-radius:4px;display:grid;grid-template-columns:1fr auto;gap:0 10px}
+.acl-rule .rid{color:var(--text-mute)}
+.acl-rule .ract{font-weight:500}
+.ract.permit{color:var(--ok)}
+.ract.deny{color:var(--deny)}
+.acl-rule .rtext{grid-column:1/-1;color:var(--text-mute);font-size:11px}
+.acl-rule .rtext span,.ep-rule .cfg span{white-space:nowrap}
+.acl-rule .rmatch{color:var(--text-mute);font-size:11px;text-align:right;border-radius:3px}
 .acl-rule .rmatch.flash{color:var(--warn);animation:cellflash .6s ease}
 @keyframes cellflash{0%{background:rgba(250,204,21,.25)}100%{background:transparent}}
+#aclListPanel .open-end{margin-top:12px;padding-top:10px;border-top:1px solid var(--border);font-size:13px;line-height:1.45;color:var(--text-dim)}
+#clearCountersBtn{flex:none;width:100%;margin-top:12px;font-family:var(--mono);font-size:12px}
 
-#statusPanel .verdict-row{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:12px;margin-top:4px}
-#statusPanel .vlabel{color:var(--text-mute);font-size:11px;text-transform:uppercase;letter-spacing:.5px;min-width:62px}
+#statusPanel .verdict-row{display:flex;align-items:baseline;gap:10px;font-family:var(--mono);font-size:12px;line-height:18px;margin-top:3px}
+#statusPanel .vlabel{color:var(--text-mute);font-size:11px;min-width:58px}
 #statusPanel .vvalue{color:var(--text);flex:1}
-#statusPanel .vtag{display:inline-block;padding:3px 9px;border-radius:6px;font-size:11px;font-weight:600;font-family:var(--mono)}
-#statusPanel .vtag.permit{background:rgba(34,197,94,.18);color:var(--ok);border:1px solid rgba(34,197,94,.4)}
-#statusPanel .vtag.deny-fwd{background:rgba(239,68,68,.18);color:var(--deny);border:1px solid rgba(239,68,68,.4)}
-#statusPanel .vtag.deny-rep{background:rgba(245,158,11,.16);color:var(--warn);border:1px solid rgba(245,158,11,.45)}
-#statusPanel .vtag.idle{background:rgba(255,255,255,.05);color:var(--text-mute);border:1px solid var(--border)}
-
-#clearCountersBtn{width:100%;margin-top:8px;padding:8px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid var(--border);color:var(--text-dim);font-size:11.5px;font-family:var(--mono);transition:all .15s}
-#clearCountersBtn:hover{background:rgba(255,255,255,.08);color:var(--text);border-color:var(--border-strong)}
+#statusPanel.empty .verdict-row + .verdict-row{display:none}
+/* one color for each way a ping can end */
+.permit{--end:34,197,94;--say:var(--ok)}
+.deny-fwd{--end:239,68,68;--say:var(--deny)}
+.deny-rep{--end:245,158,11;--say:var(--warn)}
+.idle{--end:148,163,184;--say:var(--text-mute)}
+.vtag,#verdictPill{display:inline-block;padding:1px 8px;border-radius:6px;font-size:12px;font-weight:600;font-family:var(--mono);background:rgba(var(--end),.16);color:var(--say);border:1px solid rgba(var(--end),.42)}
 
 /* ===== BOTTOM HUD ===== */
-#bottomHud{
-  position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:20;
-  display:flex;align-items:center;gap:14px;
-  padding:14px 18px;
+#bottomHud,#beforeStats{
+  position:fixed;bottom:14px;left:calc(var(--left) + 28px);right:calc(var(--right) + 28px);margin:0 auto;max-width:700px;z-index:20;
+  padding:14px 16px 16px;
   background:var(--panel-strong);backdrop-filter:blur(var(--blur)) saturate(160%);-webkit-backdrop-filter:blur(var(--blur)) saturate(160%);
   border:1px solid var(--border-strong);border-radius:14px;box-shadow:var(--shadow);
 }
-#bottomHud .group{display:flex;flex-direction:column;gap:3px}
-#bottomHud label{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--text-mute);font-weight:500}
+#say{font-size:15px;line-height:1.45;min-height:1.45em;text-wrap:pretty}
+#verdictPill{margin-right:6px;box-shadow:0 0 18px rgba(var(--end),.25)}
+#sees{margin-top:5px;font-size:13px;line-height:1.5;color:var(--text-dim)}
+#sees code{font-family:var(--mono);color:var(--text)}
+#bottomHud .row{display:flex;align-items:flex-end;gap:10px;margin-top:12px}
+#bottomHud .group{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:3px}
+#bottomHud label{font-size:12px;color:var(--text-mute);font-weight:500}
 #bottomHud select{
   appearance:none;-webkit-appearance:none;
-  padding:8px 28px 8px 12px;
-  background:rgba(0,0,0,.35) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path d='M1 1l5 5 5-5' stroke='%239aa3b8' stroke-width='1.6' fill='none' stroke-linecap='round'/></svg>") no-repeat right 10px center;
-  border:1px solid var(--border);border-radius:8px;
-  font-family:var(--mono);font-size:12px;color:var(--text);
-  min-width:160px;cursor:pointer;transition:border-color .15s
+  width:100%;min-height:46px;padding:0 21px 0 10px;
+  background:rgba(0,0,0,.35) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='7' viewBox='0 0 12 8'><path d='M1 1l5 5 5-5' stroke='%23aab3c7' stroke-width='1.8' fill='none' stroke-linecap='round'/></svg>") no-repeat right 8px center;
+  border:1px solid var(--border-strong);border-radius:9px;
+  font-family:var(--sans);font-size:16px;font-weight:500;color:var(--text);
+  cursor:pointer;transition:border-color .15s
 }
-#bottomHud select:hover{border-color:var(--border-strong)}
-#bottomHud select:focus{border-color:var(--accent);box-shadow:0 0 0 2px rgba(96,165,250,.18)}
-#bottomHud .arrow{font-size:18px;color:var(--text-mute);align-self:flex-end;padding-bottom:4px}
-#fireBtn{
-  align-self:flex-end;padding:10px 22px;border-radius:9px;
+#bottomHud select option{background:#141a2c;color:var(--text)}
+#bottomHud select:hover{border-color:var(--accent)}
+.go{
+  position:relative;overflow:hidden;flex:none;min-height:46px;padding:0 30px;border-radius:9px;
   background:linear-gradient(180deg, #60a5fa 0%, #3b82f6 100%);
-  color:#05070d;font-weight:700;font-size:13px;letter-spacing:.4px;
+  color:#05070d;font-weight:700;font-size:16px;letter-spacing:.2px;
   box-shadow:0 4px 18px rgba(96,165,250,.45), 0 1px 0 rgba(255,255,255,.2) inset;
   transition:transform .1s, box-shadow .15s;
 }
-#fireBtn:hover{transform:translateY(-1px);box-shadow:0 6px 22px rgba(96,165,250,.6), 0 1px 0 rgba(255,255,255,.2) inset}
-#fireBtn:active{transform:translateY(0)}
-#fireBtn:disabled{opacity:.4;cursor:not-allowed;transform:none}
-#verdictPill{
-  align-self:flex-end;padding:9px 14px;border-radius:8px;
-  font-family:var(--mono);font-size:11.5px;font-weight:600;
-  background:rgba(255,255,255,.04);border:1px solid var(--border);color:var(--text-mute);
-  min-width:120px;text-align:center;transition:all .25s ease;
-}
-#verdictPill.permit{background:rgba(34,197,94,.15);color:var(--ok);border-color:rgba(34,197,94,.4);box-shadow:0 0 18px rgba(34,197,94,.25)}
-#verdictPill.deny-fwd{background:rgba(239,68,68,.15);color:var(--deny);border-color:rgba(239,68,68,.4);box-shadow:0 0 18px rgba(239,68,68,.25)}
-#verdictPill.deny-rep{background:rgba(245,158,11,.14);color:var(--warn);border-color:rgba(245,158,11,.4);box-shadow:0 0 18px rgba(245,158,11,.2)}
+.go:hover{transform:translateY(-1px);box-shadow:0 6px 22px rgba(96,165,250,.6), 0 1px 0 rgba(255,255,255,.2) inset}
+.go:active{transform:translateY(0)}
+#tryBtn{flex:none;min-height:46px;border-radius:9px;color:var(--text)}
+@media (max-width:1239px),(max-height:599px){ .reading #rulesBtn{display:none !important} }
+body.busy #bottomHud .row{opacity:.4}
+body.busy #bottomHud .row *{cursor:default}
 
-/* ===== BEFORE-MODE STATS PANEL ===== */
-#beforeStats{
-  position:fixed;bottom:14px;left:14px;z-index:18;
-  padding:14px 18px;
-  background:var(--panel-strong);backdrop-filter:blur(var(--blur)) saturate(160%);-webkit-backdrop-filter:blur(var(--blur)) saturate(160%);
-  border:1px solid rgba(239,68,68,.3);border-radius:12px;box-shadow:var(--shadow);
-  font-family:var(--mono);font-size:11.5px;
-  display:none;flex-direction:column;gap:6px;min-width:240px;
-}
-#beforeStats.active{display:flex}
-#beforeStats .row{display:flex;justify-content:space-between;gap:14px}
-#beforeStats .lbl{color:var(--text-mute);text-transform:uppercase;letter-spacing:.6px;font-size:10px}
-#beforeStats .val{color:var(--deny);font-weight:600;font-feature-settings:'tnum'}
-#beforeStats .val.warn{color:var(--warn)}
-#beforeStats .title{color:var(--deny);font-weight:600;font-size:11px;letter-spacing:.5px;text-transform:uppercase;margin-bottom:2px;display:flex;align-items:center;gap:6px}
-#beforeStats .title::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--deny);box-shadow:0 0 8px var(--deny);animation:pulseDot 1.2s infinite}
-@keyframes pulseDot{0%,100%{opacity:1}50%{opacity:.4}}
+/* ===== BEFORE MODE: one hub, one network ===== */
+#beforeStats{display:none;border-color:rgba(239,68,68,.35)}
+#beforeStats p{font-size:15px;line-height:1.45;text-wrap:pretty}
+#beforeStats dl{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 14px;margin-top:12px}
+#beforeStats dl div{display:flex;flex-direction:column-reverse;justify-content:flex-end}
+#beforeStats dt{font-size:12px;line-height:1.3;color:var(--text-dim)}
+#beforeStats dd{font:600 18px/1.3 var(--mono);color:var(--deny);font-feature-settings:'tnum'}
+body.before #beforeStats{display:block}
+body.before #bottomHud,body.before #rightPanel,body.before #legendPanel,body.before #statusPanel,body.before #rulesBtn{display:none}
+body.before{--right:-14px}
 
-/* ===== CAPTION TOAST (true bottom-right corner, persistent, close-on-X) ===== */
-#captionToast{
-  position:fixed;right:14px;bottom:14px;z-index:30;
-  padding:14px 40px 14px 18px;width:340px;max-width:calc(100vw - 28px);
-  background:var(--panel-strong);backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);
-  border:1px solid var(--border-strong);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.55);
-  font-size:13px;line-height:1.5;color:var(--text);
-  opacity:0;pointer-events:none;transform:translateY(12px);
-  transition:opacity .28s ease, transform .32s cubic-bezier(.2,.8,.2,1);
-}
-#captionToast.show{opacity:1;transform:translateY(0);pointer-events:auto}
-#captionToast .ctitle{font-size:10.5px;text-transform:uppercase;letter-spacing:1.3px;color:var(--warn);font-weight:600;margin-bottom:4px}
-#captionToast .cbody{font-family:var(--mono);font-size:12px;color:var(--text-dim);line-height:1.55}
-#captionToast.deny .ctitle{color:var(--deny)}
-#captionToast.permit .ctitle{color:var(--ok)}
-#captionToast .cclose{
-  position:absolute;top:8px;right:8px;
-  width:22px;height:22px;border-radius:50%;
-  color:var(--text-mute);font-size:15px;line-height:1;
-  display:flex;align-items:center;justify-content:center;
-  transition:color .15s, background .15s;
-}
-#captionToast .cclose:hover{color:var(--text);background:rgba(255,255,255,.08)}
-
-/* ===== DEVICE LABELS (CSS2D) ===== */
+/* ===== LABELS IN THE SCENE (CSS2D) ===== */
+.tag{height:0;display:flex;justify-content:center;align-items:flex-end}   /* the label stands on top of its point */
+.flags .device{width:0;justify-content:flex-start}                         /* in the arc it hangs to the right, off the device behind it */
+.flags .device .dev-label{margin-left:-22px}
 .dev-label{
-  font-family:var(--mono);font-size:10.5px;color:var(--text);
-  background:rgba(8,12,22,.78);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
-  border:1px solid var(--border);border-radius:6px;padding:3px 8px;white-space:nowrap;
-  pointer-events:none;letter-spacing:.2px;
-  transform:translateY(-12px);
+  font-family:var(--mono);font-size:11px;line-height:1.22;text-align:center;color:var(--text);
+  background:rgba(8,12,22,.82);
+  border:1px solid var(--border);border-radius:6px;padding:2px 8px;white-space:nowrap;
   box-shadow:0 4px 14px rgba(0,0,0,.4);
 }
-.dev-label .dlname{color:var(--text);font-weight:500}
-.dev-label .dlip{color:var(--text-mute);margin-left:6px;font-size:10px}
+.dev-label .dlname{font-weight:500}
+.dev-label .dlip{display:block;color:var(--text-mute)}
 .dev-label .dlvlan{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:6px;vertical-align:middle;box-shadow:0 0 6px currentColor}
-.dev-label.timeout{border-color:rgba(239,68,68,.6);background:rgba(40,8,12,.85);animation:timeoutPulse 1.4s ease}
-.dev-label.timeout .dltimeout{display:block;color:var(--deny);font-size:10px;margin-top:3px;font-weight:600;letter-spacing:.3px}
-@keyframes timeoutPulse{0%{box-shadow:0 0 0 0 rgba(239,68,68,.5)}70%{box-shadow:0 0 0 12px rgba(239,68,68,0)}100%{box-shadow:0 0 0 0 rgba(239,68,68,0)}}
+.dev-label .dlnote{display:none}
+.dev-label.noted .dlnote{display:block}
+.dev-label.noted .dlip,.tight .dlip{display:none}
+.tight .dlvlan{display:none}
+.large .dev-label{font-size:13px;padding:3px 9px}
+.large .port-label{font-size:14px}
+.dev-label.picked{border-color:rgba(96,165,250,.75)}
+.dev-label.permit,.dev-label.deny-fwd,.dev-label.deny-rep{border-color:rgba(var(--end),.7);box-shadow:0 0 18px rgba(var(--end),.3)}
+.dev-label.permit .dlnote,.dev-label.deny-fwd .dlnote,.dev-label.deny-rep .dlnote{color:var(--say);font-weight:500}
 .dev-label.received{border-color:rgba(34,197,94,.55);box-shadow:0 0 18px rgba(34,197,94,.3)}
+body.before .dlvlan{display:none}
+body.before .dev-label.picked{border-color:var(--border)}
+.reading .device{visibility:hidden}
+.port-label{font-family:var(--mono);font-size:12px;font-weight:700;text-shadow:0 0 6px #000,0 0 2px #000}
 
-.vlan-label{
-  font-family:var(--mono);font-size:10px;color:var(--text-dim);
-  letter-spacing:.4px;text-transform:uppercase;
-  pointer-events:none;
-  text-shadow:0 0 6px rgba(0,0,0,.8), 0 0 2px rgba(0,0,0,1);
-  opacity:.7;
-}
-
-/* ===== ROUTER ACL EVAL PANEL (CSS2D) ===== */
+/* ===== THE RULES WHILE THE ROUTER READS THEM ===== */
 .acl-eval-panel{
-  font-family:var(--mono);
+  position:fixed;top:98px;right:calc(var(--right) + 42px);width:420px;z-index:25;display:none;
   background:rgba(8,12,22,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
-  border:1px solid var(--border-strong);border-radius:10px;
-  padding:10px 14px;min-width:280px;
+  border:1px solid var(--border-strong);border-radius:12px;
+  padding:14px 16px 16px;
   box-shadow:0 12px 40px rgba(0,0,0,.6), 0 0 0 1px rgba(96,165,250,.1);
-  pointer-events:none;
-  opacity:0;transform:translateX(20px);
 }
-.acl-eval-panel.show{opacity:1;transform:translateX(0);transition:opacity .25s ease, transform .25s ease}
-.acl-eval-panel .eptitle{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--accent);font-weight:600;margin-bottom:8px;display:flex;align-items:center;gap:8px}
-.acl-eval-panel .eptitle .epint{color:var(--text-mute);font-size:9px;background:rgba(255,255,255,.04);padding:2px 6px;border-radius:3px}
-.acl-eval-panel .ep-rule{position:relative;padding:4px 8px 4px 22px;font-size:11px;color:var(--text-dim);border-radius:4px;line-height:1.4;transition:all .15s ease}
-.acl-eval-panel .ep-rule .rnum{color:var(--text-mute);margin-right:6px}
-.acl-eval-panel .ep-rule .ract{font-weight:600}
-.acl-eval-panel .ep-rule .ract.permit{color:var(--ok)}
-.acl-eval-panel .ep-rule .ract.deny{color:var(--deny)}
-.acl-eval-panel .ep-rule.considered{background:rgba(250,204,21,.08);color:var(--text)}
-.acl-eval-panel .ep-rule.matched.permit{background:rgba(34,197,94,.18);color:var(--text);box-shadow:0 0 12px rgba(34,197,94,.3) inset, 0 0 16px rgba(34,197,94,.2)}
-.acl-eval-panel .ep-rule.matched.deny{background:rgba(239,68,68,.22);color:var(--text);box-shadow:0 0 12px rgba(239,68,68,.3) inset, 0 0 16px rgba(239,68,68,.25)}
-.acl-eval-panel .rule-cursor{position:absolute;left:6px;color:var(--accent);font-weight:700;text-shadow:0 0 8px var(--accent-glow);transition:top .12s ease}
-.acl-eval-panel.no-acl{border-color:rgba(34,197,94,.3)}
-.acl-eval-panel.no-acl .ep-rule{color:var(--ok);text-align:center;padding-left:8px}
-.acl-eval-panel .ep-hint{display:none;text-align:center;font-size:9.5px;color:var(--accent);margin-top:10px;padding-top:8px;border-top:1px dashed rgba(96,165,250,.18);letter-spacing:.5px;font-family:var(--mono);text-transform:uppercase}
-body.awaiting-advance .acl-eval-panel .ep-hint{display:block;animation:awaitPulse 1.4s infinite}
-@keyframes awaitPulse{0%,100%{opacity:.45}50%{opacity:1}}
+.acl-eval-panel.show{display:block;animation:cardIn .25s ease}
+@keyframes cardIn{from{opacity:0}}
+.acl-eval-panel h2{font-size:15px;font-weight:600;line-height:1.3}
+.acl-eval-panel .epint{font-family:var(--mono);font-size:12px;color:var(--accent);margin-top:2px}
+.acl-eval-panel .epwhy{font-size:13px;line-height:1.4;color:var(--text-dim);margin-top:4px}
+.acl-eval-panel ol{list-style:none;position:relative;margin:10px -6px 0}
+.acl-eval-panel .ep-rule{padding:4px 8px 4px 26px;font-family:var(--mono);font-size:13px;line-height:1.4;color:var(--text-dim);border-radius:5px;transition:background .15s ease}
+.ep-rule .rnum{color:var(--text-mute)}
+.ep-rule .ract{font-weight:700}
+.ep-rule .cfg{display:block;font-size:11px;color:var(--text-mute)}
+.ep-rule.considered{background:rgba(250,204,21,.1);color:var(--text)}
+.ep-rule.matched{color:var(--text);background:rgba(var(--end),.2);box-shadow:0 0 12px rgba(var(--end),.3) inset, 0 0 16px rgba(var(--end),.2)}
+.ep-rule.matched.deny{--end:239,68,68}
+.ep-rule.considered .cfg,.ep-rule.matched .cfg{color:var(--text-dim)}
+.acl-eval-panel .rule-cursor{position:absolute;left:9px;width:0;height:0;margin-top:9px;border:5px solid transparent;border-left:7px solid var(--accent);border-right:0;transition:top .12s ease}
+.acl-eval-panel .rule-cursor.permit{border-left-color:var(--ok)}
+.acl-eval-panel .rule-cursor.deny{border-left-color:var(--deny)}
+.acl-eval-panel .ep-foot{display:flex;align-items:center;gap:14px;margin-top:12px}
+.acl-eval-panel .ep-say{flex:1;font-size:14px;line-height:1.45;min-height:2.9em;text-wrap:pretty}
+#nextBtn{padding:0 18px;font-size:15px}
+#nextBtn .fill{position:absolute;left:0;right:0;bottom:0;height:4px;background:#05070d;opacity:.55;transform:scaleX(0);transform-origin:0 0}
 body.awaiting-advance #stage{cursor:pointer}
-body.awaiting-advance #aclEvalHintBar{opacity:1;transform:translateY(0)}
 
-/* help dialog */
-#helpDialog{
-  position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.7);backdrop-filter:blur(8px);
-  display:none;align-items:center;justify-content:center;
+/* ===== DIALOGS ===== */
+dialog{
+  margin:auto;width:min(560px,calc(100vw - 16px));max-width:none;max-height:calc(100% - 16px);
+  color:inherit;background:#101626;border:1px solid var(--border-strong);border-radius:14px;box-shadow:var(--shadow);
 }
-#helpDialog.show{display:flex}
-#helpDialog .panel{max-width:480px;width:90%;padding:24px 28px}
-#helpDialog h2{font-size:18px;margin-bottom:14px;color:var(--text)}
-#helpDialog .keyrow{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--border);font-family:var(--mono);font-size:12px}
-#helpDialog .keyrow:last-child{border-bottom:none}
-#helpDialog .keyrow .kbd{background:rgba(255,255,255,.06);border:1px solid var(--border);padding:2px 7px;border-radius:4px;color:var(--accent);font-weight:600}
-#helpDialog .closehint{margin-top:14px;text-align:center;color:var(--text-mute);font-size:11px}
-#helpDialog .blurb{color:var(--text-dim);font-size:12.5px;line-height:1.6;margin-bottom:14px}
+dialog[open]{display:flex;flex-direction:column}
+dialog::backdrop{background:rgba(0,0,0,.7)}
+dialog .inside{overflow-y:auto;min-height:0;padding:20px 22px}
+dialog .foot{flex:none;display:flex;align-items:center;gap:14px;padding:10px 22px 12px;border-top:1px solid var(--border)}
+dialog .foot a{flex:1;padding:12px 0;font-size:14px;line-height:20px}
+dialog .close{min-width:96px;margin-left:auto;color:var(--text)}
+#helpDialog h2{font-size:18px;margin-bottom:10px}
+#helpDialog p{color:var(--text-dim);font-size:14px;line-height:1.55;margin-bottom:12px}
+#helpDialog p b{color:var(--text)}
+#helpDialog .tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+#helpDialog .tools:empty{display:none}
+#helpDialog .tools .tool{flex:1 0 auto}
+#helpDialog .keyrow{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-top:1px dashed var(--border);font-size:13px;color:var(--text-dim)}
+#helpDialog kbd{font-family:var(--mono);font-size:12px;background:rgba(255,255,255,.06);border:1px solid var(--border);padding:1px 7px;border-radius:4px;color:var(--accent);font-weight:500}
+@media (hover:none){ #helpDialog .keys{display:none} }
+#rulesDialog .panel{background:none;border:0;border-radius:0;box-shadow:none;padding:0;backdrop-filter:none;-webkit-backdrop-filter:none}
+#rulesDialog #legendPanel{margin-top:20px}
+#rulesDialog .acl-scroll{overflow:visible}
+#rulesDialog .acl-rule{padding-block:3px}
 
-@media (max-width: 1280px){
-  #leftPanel{width:240px}
-  #rightPanel{width:300px}
+/* ===== NO 3D ===== */
+#noScene{position:fixed;inset:0;z-index:5;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;font-size:17px;line-height:1.5}
+#noScene p{max-width:30em;text-wrap:balance}
+#noScene a{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:#05070d}
+.no-scene #noScene{display:flex}
+.no-scene :is(#modeSwitch,#topControls,#rulesBtn,#leftPanel,#rightPanel,#bottomHud){display:none}
+
+/* ===== SCREEN SIZES ===== */
+@media (max-width:1439px){ :root{--left:266px;--right:322px} #topbar h1 .sub{display:none} }
+@media (max-height:760px),(max-width:699px){          /* little height: everything moves closer together */
+  .panel{padding:10px 14px}
+  .panel h2{margin-bottom:6px}
+  #leftPanel{gap:8px}
+  #legendPanel ul,#deviceListPanel ul{gap:3px}
+  #aclListPanel .acl-scroll{line-height:1.25}
+  .acl-block{margin-bottom:4px}
+  .acl-rule{padding-block:1px 0}
+  .acl-eval-panel .ep-rule{padding-block:3px}
+  .ep-rule .cfg{display:none}          /* only the rule in question shows the way it stands in the router */
+  .ep-rule.considered .cfg,.ep-rule.matched .cfg{display:block}
+  #aclListPanel .open-end{margin-top:6px;padding-top:6px;font-size:12px;line-height:1.35}
+  #rightPanel #clearCountersBtn{margin-top:6px;min-height:32px}
 }
-@media (max-width: 1024px){
-  #leftPanel,#rightPanel{display:none}
+@media (pointer:coarse){ #rightPanel #clearCountersBtn{min-height:44px} }
+@media (max-width:1239px),(max-height:599px){          /* no room for side panels */
+  :root{--left:-14px;--right:-14px}
+  #leftPanel,#rightPanel,#topControls a{display:none}
+  #rulesBtn{display:block}
 }
+@media (max-width:699px),(max-height:479px){          /* phones: less glass, it costs a small graphics chip too much */
+  #topbar,#bottomHud,#beforeStats,.acl-eval-panel{backdrop-filter:none;-webkit-backdrop-filter:none}
+  #topbar,#bottomHud,#beforeStats,.acl-eval-panel{background:rgba(13,18,31,.96)}
+  #topbar{top:6px;left:8px;right:8px;padding:2px 4px 2px 12px;gap:8px}
+  #rulesBtn{top:64px;right:8px}
+  #bottomHud,#beforeStats{bottom:8px;left:8px;right:8px}
+}
+@media (max-width:699px){
+  #topbar h1{font-size:13.5px;letter-spacing:0;gap:8px}
+  #topbar h1 .name{max-width:7.2em}
+  #modeSwitch button{padding:0 12px}
+  #topControls{gap:0}
+  #helpBtn .wide{display:none}
+  #helpBtn .slim{display:inline}
+  #bottomHud,#beforeStats{padding:10px 12px 12px}
+  #say{min-height:2.9em}
+  #bottomHud .row{flex-wrap:wrap;gap:8px;margin-top:8px}
+  .go{padding:0 24px}
+  #tryBtn{flex:1 0 100%}
+  #beforeStats dl{grid-template-columns:1fr 1fr}
+}
+@media (max-width:374px){ #bottomHud select{font-size:15px;padding:0 19px 0 9px;background-position:right 6px center} .go{padding:0 18px} }
+@media (max-width:359px){          /* the smallest phones: Ping gets a row of its own */
+  #topbar{padding-left:10px}
+  #topbar h1 .dot{display:none}
+  #modeSwitch button{padding:0 10px}
+  .tool{padding:0 10px}
+  #bottomHud select{font-size:16px}
+  #bottomHud .group{flex:1 0 calc(50% - 4px)}
+  #fireBtn{flex:1 1 0}
+  #tryBtn{flex:none}
+}
+@media (max-width:699px),(orientation:portrait){          /* upright: the rules take the place of the controls */
+  .acl-eval-panel{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-width:560px;margin:0 auto;padding:12px 14px 14px}
+  .reading :is(#bottomHud,#rulesBtn){display:none}
+}
+@media (max-height:479px){          /* a phone held sideways: the controls stand at the left */
+  #bottomHud,#beforeStats{top:62px;right:auto;width:300px;padding:10px 14px 12px;display:flex;flex-direction:column;overflow-y:auto}
+  #bottomHud > *,#beforeStats > *{flex:none}
+  #say,#beforeStats p{font-size:14px;line-height:1.4;min-height:0}
+  #sees{line-height:1.4}
+  #bottomHud .row{flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:5px}
+  #bottomHud .group{flex:1 0 calc(50% - 4px)}
+  #bottomHud select{min-height:44px}
+  #fireBtn{flex:1 1 0;padding:0 10px}
+  #tryBtn{flex:none;padding:0 9px}
+  #beforeStats dl{grid-template-columns:1fr 1fr;margin-top:auto;padding-top:8px}
+  body:not(.before) #beforeStats{display:none}
+  .acl-eval-panel{top:62px;left:8px;right:auto;bottom:8px;width:min(54%,450px);margin:0;padding:8px 14px 10px;overflow-y:auto}
+  .acl-eval-panel.show{display:flex;flex-direction:column}
+  .acl-eval-panel h2{font-size:14px}
+  .acl-eval-panel ol{margin-top:4px}
+  .acl-eval-panel .ep-rule{padding-block:1px}
+  .acl-eval-panel .rule-cursor{margin-top:6px}
+  .acl-eval-panel .ep-foot{margin-top:auto;padding-top:6px}
+  .acl-eval-panel .ep-say{font-size:13px;line-height:1.4}
+  .reading :is(#bottomHud,#rulesBtn){display:none}
+}
+@media (prefers-reduced-motion:reduce){ *,*::before,*::after{animation:none !important;transition:none !important} }
 </style>
+<noscript><style>#noScene{display:flex}#modeSwitch,#topControls,#rulesBtn,#leftPanel,#rightPanel,#bottomHud{display:none}</style></noscript>
 </head>
 <body>
 
-<div id="stage"></div>
-<div id="labels"></div>
+<div id="stage" role="img" aria-label="3D picture of the network: a router, a switch and six devices"></div>
+<div id="labels" aria-hidden="true"></div>
 
 <header id="topbar">
-  <h1><span class="dot"></span>Network Segmentation <span class="sub">VLANs · Inter-VLAN Routing · Extended ACLs</span></h1>
-  <div id="modeSwitch">
-    <button data-mode="before">Before</button>
-    <button data-mode="after" class="active">After</button>
+  <h1><span class="dot"></span><span class="name">Six networks, one router</span> <span class="sub">VLANs, routing and access lists (ACLs)</span></h1>
+  <div id="modeSwitch" role="group" aria-label="Before or after the network was divided">
+    <button data-mode="before" aria-pressed="false">Before</button>
+    <button data-mode="after" aria-pressed="true" class="active">After</button>
   </div>
   <div id="topControls">
-    <button id="muteBtn" title="Mute audio (M)">🔊 Audio</button>
-    <button id="resetCamBtn" title="Reset camera (R)">⟳ Camera</button>
-    <button id="labelsBtn" title="Toggle device labels (L)">⊙ Labels</button>
-    <button id="helpBtn" title="Help (?)">?</button>
+    <a href="https://lennypaz.com/work/network-rules/">How I built it, on LennyPaz.com</a>
+    <button class="tool" id="muteBtn">Turn sound on</button>
+    <button class="tool" id="resetCamBtn">Reset view</button>
+    <button class="tool" id="labelsBtn">Hide labels</button>
+    <button class="tool" id="helpBtn"><span class="wide">Help</span><span class="slim">More</span></button>
   </div>
 </header>
 
-<aside id="leftPanel">
+<button class="tool" id="rulesBtn">All rules</button>
+
+<aside id="leftPanel" aria-label="Networks and devices">
   <div class="panel" id="legendPanel">
-    <h3>VLANs <span class="badge">router-on-a-stick</span></h3>
+    <h2>VLANs <span class="badge">router on a stick</span></h2>
     <ul id="legendList"></ul>
   </div>
   <div class="panel" id="deviceListPanel">
-    <h3>Devices <span class="badge">6 endpoints</span></h3>
+    <h2>Devices <span class="badge" id="deviceBadge"></span></h2>
     <ul id="deviceList"></ul>
   </div>
+  <div class="panel empty" id="statusPanel">
+    <h2>Last verdict</h2>
+    <div class="verdict-row"><span class="vlabel">Result</span><span class="vvalue"><span id="statusVerdict" class="vtag idle">no ping yet</span></span></div>
+    <div class="verdict-row"><span class="vlabel">Source</span><span id="statusSrc" class="vvalue"></span></div>
+    <div class="verdict-row"><span class="vlabel">Dest</span><span id="statusDst" class="vvalue"></span></div>
+    <div class="verdict-row"><span class="vlabel">Matched</span><span id="statusMatch" class="vvalue"></span></div>
+  </div>
 </aside>
 
-<aside id="rightPanel">
+<aside id="rightPanel" aria-label="Access lists">
   <div class="panel" id="aclListPanel">
-    <h3>show access-lists <span class="badge" id="aclTotalBadge">0 hits</span></h3>
+    <h2>show access-lists <span class="badge" id="aclTotalBadge">0 matches</span></h2>
     <div class="acl-scroll" id="aclScroll"></div>
-    <button id="clearCountersBtn">clear access-list counters</button>
-  </div>
-  <div class="panel" id="statusPanel">
-    <h3>Last verdict</h3>
-    <div class="verdict-row"><span class="vlabel">Result</span><span class="vvalue"><span id="statusVerdict" class="vtag idle">idle</span></span></div>
-    <div class="verdict-row"><span class="vlabel">Source</span><span id="statusSrc" class="vvalue">—</span></div>
-    <div class="verdict-row"><span class="vlabel">Dest</span><span id="statusDst" class="vvalue">—</span></div>
-    <div class="verdict-row"><span class="vlabel">Matched</span><span id="statusMatch" class="vvalue">—</span></div>
+    <p class="open-end">Every network except Guest can still reach Management. That’s what I’d close next.</p>
+    <button class="tool" id="clearCountersBtn">clear access-list counters</button>
   </div>
 </aside>
 
-<footer id="bottomHud">
-  <div class="group">
-    <label>From</label>
-    <select id="srcSelect"></select>
+<main id="bottomHud">
+  <p id="say" role="status"><span id="verdictPill" hidden></span><span id="sayText">Loading the 3D view.</span></p>
+  <p id="sees" hidden><span id="seesWho"></span> <code id="seesText"></code></p>
+  <div class="row">
+    <div class="group">
+      <label for="srcSelect">From</label>
+      <select id="srcSelect"></select>
+    </div>
+    <div class="group">
+      <label for="dstSelect">To</label>
+      <select id="dstSelect"></select>
+    </div>
+    <button class="go" id="fireBtn">Ping</button>
+    <button class="tool" id="tryBtn" hidden></button>
   </div>
-  <div class="arrow">→</div>
-  <div class="group">
-    <label>To</label>
-    <select id="dstSelect"></select>
+</main>
+
+<section class="acl-eval-panel" id="readCard" aria-label="The router reads its rules">
+  <h2 id="epTitle"></h2>
+  <p class="epint" id="epInt"></p>
+  <p class="epwhy" id="epWhy"></p>
+  <ol id="epRules"></ol>
+  <div class="ep-foot">
+    <p class="ep-say" id="epSay" role="status"></p>
+    <button class="go" id="nextBtn"><span id="nextWord">Next rule</span><span class="fill" id="nextFill"></span></button>
   </div>
-  <button id="fireBtn">PING ▶</button>
-  <span id="verdictPill">ready</span>
-</footer>
+</section>
 
-<div id="beforeStats">
-  <div class="title">Unsegmented — hub floods every frame</div>
-  <div class="row"><span class="lbl">Broadcasts sent</span><span class="val warn" id="bsBcast">0</span></div>
-  <div class="row"><span class="lbl">Frames flooded</span><span class="val" id="bsCRC">0</span></div>
-  <div class="row"><span class="lbl">Bandwidth wasted</span><span class="val" id="bsCollision">80.0%</span></div>
-  <div class="row"><span class="lbl">Devices isolated</span><span class="val" id="bsIso">0 / 6</span></div>
-</div>
+<section id="beforeStats" aria-label="Before">
+  <p><b>The problem, before the network was divided.</b> All six devices share one hub. It copies every message to the other five, and only one of them needs it.</p>
+  <dl>
+    <div><dt>messages sent</dt><dd id="bsSent">0</dd></div>
+    <div><dt>copies the hub made</dt><dd id="bsCopies">0</dd></div>
+    <div><dt>copies nobody needed</dt><dd id="bsWasted">0</dd></div>
+    <div><dt>devices kept apart</dt><dd>0 of 6</dd></div>
+  </dl>
+</section>
 
-<div id="captionToast">
-  <button class="cclose" aria-label="dismiss">×</button>
-  <div class="ctitle"></div>
-  <div class="cbody"></div>
-</div>
+<dialog id="rulesDialog" aria-label="All rules">
+  <div class="inside"></div>
+  <div class="foot"><button class="tool close">Close</button></div>
+</dialog>
 
-<div id="helpDialog">
-  <div class="panel">
-    <h2>Controls</h2>
-    <p class="blurb">A live demo of VLAN segmentation and extended ACL enforcement on a Cisco router-on-a-stick. Pick a source and destination, hit PING, and watch the router evaluate ACL rules in real time.</p>
-    <div class="keyrow"><span>Fire ping</span><span class="kbd">Space</span></div>
-    <div class="keyrow"><span>Toggle Before / After</span><span class="kbd">B / A</span></div>
-    <div class="keyrow"><span>Mute audio</span><span class="kbd">M</span></div>
-    <div class="keyrow"><span>Reset camera</span><span class="kbd">R</span></div>
-    <div class="keyrow"><span>Toggle device labels</span><span class="kbd">L</span></div>
-    <div class="keyrow"><span>Clear ACL counters</span><span class="kbd">C</span></div>
-    <div class="keyrow"><span>Follow packet camera</span><span class="kbd">F</span></div>
-    <div class="keyrow"><span>Open / close help</span><span class="kbd">? / Esc</span></div>
-    <div class="closehint">Click anywhere to close</div>
+<dialog id="helpDialog" aria-labelledby="helpTitle">
+  <div class="inside">
+    <h2 id="helpTitle">How it works</h2>
+    <p>Pick two devices and press Ping. The message goes to the router, and the router reads its rules from the top. The first rule that fits decides. The reply has to get past the rules too.</p>
+    <div class="tools"></div>
+    <p>This is a simulation in your browser. The network and its rules are the ones I set up in Cisco Packet Tracer for a class, and what the sender sees is worded the way Packet Tracer does it. Nothing here is a real network.</p>
+    <p>One press sends one message. Packet Tracer sends four, so its counters go up by four.</p>
+    <div class="keys">
+      <div class="keyrow"><span>Ping, or go to the next rule</span><kbd>Space</kbd></div>
+      <div class="keyrow"><span>Before and after</span><span><kbd>B</kbd> <kbd>A</kbd></span></div>
+      <div class="keyrow"><span>Sound on or off</span><kbd>M</kbd></div>
+      <div class="keyrow"><span>Reset the view</span><kbd>R</kbd></div>
+      <div class="keyrow"><span>Labels on or off</span><kbd>L</kbd></div>
+      <div class="keyrow"><span>Set the counters to 0</span><kbd>C</kbd></div>
+      <div class="keyrow"><span>Camera follows the message, on or off</span><kbd>F</kbd></div>
+      <div class="keyrow"><span>This help</span><kbd>?</kbd></div>
+    </div>
   </div>
+  <div class="foot"><a href="https://lennypaz.com/work/network-rules/">How I built it, on LennyPaz.com</a><button class="tool close">Close</button></div>
+</dialog>
+
+<div id="noScene">
+  <p>This browser can’t show the 3D view. The same six networks and their rules are on LennyPaz.com, without 3D.</p>
+  <a class="go" href="https://lennypaz.com/work/network-rules/">Try the rules on LennyPaz.com</a>
 </div>
 
 <!-- ============================================================
@@ -391,6 +490,21 @@ body.awaiting-advance #aclEvalHintBar{opacity:1;transform:translateY(0)}
 <script>
 'use strict';
 
+// Without WebGL, or without the scripts above, there's nothing to draw. Then one sentence and a link take the place of the page.
+function canDraw(){
+  const parts = ['OrbitControls', 'CopyShader', 'LuminosityHighPassShader', 'EffectComposer', 'RenderPass', 'ShaderPass', 'UnrealBloomPass', 'CSS2DRenderer'];
+  if (!window.gsap || !window.THREE || !parts.every(p => THREE[p])) return false;
+  try {
+    const c = document.createElement('canvas');
+    return !!(c.getContext('webgl2') || c.getContext('webgl'));
+  } catch (e){ return false; }
+}
+if (canDraw()) start();
+else document.body.classList.add('no-scene');
+
+// Everything from here to the end is inside start(). It isn't indented, to keep the lines short.
+function start(){
+
 // =============================================================
 // 01 CONSTANTS & DATA
 // =============================================================
@@ -403,7 +517,7 @@ const VLANS = {
   60:{id:60,name:'Guest',       subnet:'10.10.60.0/24', gw:'10.10.60.1', color:0x94a3b8, css:'#94a3b8'},
 };
 
-// scene-frame coordinates — match Packet Tracer arc (Mgmt left → Guest right)
+// scene-frame coordinates, in the arc of the Packet Tracer file (Mgmt left, Guest right)
 // 4-unit spacing keeps VLAN auras (radius 1.85) from overlapping
 const DEVICES = [
   {id:'mgmt',    label:'Mgmt-PC',    ip:'10.10.10.10', vlan:10, kind:'pc',     pos:[-10, 0.5,  8.2]},
@@ -443,13 +557,10 @@ const ACLS = {
 };
 const ACL_BY_VLAN = {10:null, 20:'FINANCE_IN', 30:'SALES_IN', 40:'STAFF_IN', 50:null, 60:'GUEST_IN'};
 
-// EXPECTED matrix — rows=src, cols=dst, values: 'permit' | 'deny-fwd' | 'deny-rep'
-// Derived from the ACL definitions (consistent w/ rule logic). NOTE: this differs from
-// the CLAUDE.md prose matrix in 3 cells: finance/sales/staff → guest. Per the GUEST_IN
-// ACL (deny 60→{10,20,30,40,50}, then permit), Guest's reply traffic to ANY internal
-// VLAN is dropped on the way back. So all 4 internal-VLAN→Guest pings are stateless
-// denies (deny-rep), not just Mgmt→Guest. The CLAUDE.md prose matrix appears to have
-// a transcription/test inconsistency for those 3 cells.
+// What every ping should do, worked out from the rules above. Row: who sends. Column: who receives.
+//   permit     there and back
+//   deny-fwd   the message is blocked on its way in
+//   deny-rep   the message arrives, the reply is blocked
 const EXPECTED_MATRIX = {
   mgmt:    {finance:'permit',   sales:'permit',    staff:'permit',   server:'permit',  guest:'deny-rep'},
   finance: {mgmt:'permit',      sales:'deny-fwd',  staff:'deny-rep', server:'permit',  guest:'deny-rep'},
@@ -459,24 +570,42 @@ const EXPECTED_MATRIX = {
   guest:   {mgmt:'deny-fwd',    finance:'deny-fwd',sales:'deny-fwd', staff:'deny-fwd', server:'deny-fwd'},
 };
 
+// The order of the switch ports, from left to right
+const VLAN_ORDER = [10,20,30,40,50,60];
+const PORT_X = [-1.3, -0.78, -0.26, 0.26, 0.78, 1.3];
+
+// Where the devices stand. The arc needs a wide screen. On an upright phone it closes to a horseshoe, and on one held
+// sideways it bends to a bow, so all six stay as big as possible and no cable crosses another one.
+const SPOTS = {
+  arc: DEVICES.map(d => d.pos),
+  row: DEVICES.map((d, i) => [-10 + i * 4, 0.5, 8.0]),     // Before mode: one flat row
+  horseshoe: [[-5.2, 0.5, 5.4], [-4.6, 0.5, 9.2], [-2.5, 0.5, 12.8], [2.5, 0.5, 12.8], [4.6, 0.7, 9.2], [5.2, 0.5, 5.4]],
+  bow: [[-8.4, 0.5, 4.6], [-5.6, 0.5, 8.4], [-2, 0.5, 11], [2, 0.5, 11], [5.6, 0.7, 8.4], [8.4, 0.5, 4.6]],
+};
+
+// Before mode is one flat network, so the devices have addresses that can reach each other without a router
+const flatIP = d => '192.168.1.' + (11 + DEVICES.indexOf(d));
+
 // =============================================================
 // 02 STATE
 // =============================================================
 const state = {
   mode: 'after',          // 'before' | 'after'
-  picker: { src:'finance', dst:'sales' },
-  audioMuted: false,
+  picker: { src:'finance', dst:'staff' },   // a good first ping: the message arrives, the reply doesn't
+  audioMuted: true,       // silent until somebody turns the sound on
   showLabels: true,
   followPacket: false,
-  userEngagedCam: false,
+  userEngagedCam: false,  // the visitor is moving the camera
   lastUserInteractAt: 0,
-  timeScale: 1.0,         // global slow-motion factor for ACL eval
+  timeScale: 1.0,         // slow motion while the router reads
+  clock: 0,               // seconds the scene has been moving
   busy: false,            // a ping is in flight
+  view: 'home',           // 'home' shows everything, 'read' shows the router
   activePackets: [],
-  ruleCursorActive: false,
-  cameraSaved: null,      // for ACL zoom restore
-  followTarget: null,
 };
+let shape = 'arc';        // which of the SPOTS this window needs in After mode
+const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+const el = id => document.getElementById(id);
 
 // =============================================================
 // 03 ACL ENGINE (pure)
@@ -523,72 +652,55 @@ function runSelfCheck(){
     }
   }
   if (fail === 0){
-    console.log('%c✓ ACL self-check passed: ' + pass + '/30 cases', 'color:#22c55e;font-weight:bold');
+    console.log('ACL self-check passed: ' + pass + '/30 cases');
   } else {
-    console.error('✗ ACL self-check FAILED: ' + fail + ' mismatches');
+    console.error('ACL self-check failed: ' + fail + ' mismatches');
     console.table(rows);
   }
   return fail === 0;
 }
 
 // =============================================================
-// 04 THREE BOOT — renderer, scene, camera, css2d, composer
+// 04 THREE BOOT: renderer, scene, camera, css2d, composer
 // =============================================================
-const stageEl = document.getElementById('stage');
-const labelsEl = document.getElementById('labels');
-
-const renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance', alpha:false });
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ powerPreference:'high-performance', alpha:false });
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
-stageEl.appendChild(renderer.domElement);
+el('stage').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x05070d);
 scene.fog = new THREE.FogExp2(0x05080f, 0.022);
 
-const camera = new THREE.PerspectiveCamera(48, window.innerWidth/window.innerHeight, 0.1, 200);
-camera.position.set(14, 11, 22);
-camera.lookAt(0, 2, 4);
+const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 200);
 
 const controls = new THREE.OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.06;
-controls.minDistance = 11;
-controls.maxDistance = 42;
 controls.maxPolarAngle = Math.PI * 0.49;
-controls.target.set(0, 2, 4);
-if (THREE.TOUCH){
-  controls.touches.ONE = THREE.TOUCH.ROTATE;
-  controls.touches.TWO = THREE.TOUCH.DOLLY_PAN;
-}
-controls.autoRotate = true;
-controls.autoRotateSpeed = 0.45;
-controls.addEventListener('start', () => {
-  state.userEngagedCam = true;
-  state.lastUserInteractAt = performance.now();
-  controls.autoRotate = false;
-});
 
 // CSS2D overlay
 const css2d = new THREE.CSS2DRenderer();
-css2d.setSize(window.innerWidth, window.innerHeight);
-css2d.domElement.style.position = 'absolute';
-css2d.domElement.style.top = '0';
-css2d.domElement.style.pointerEvents = 'none';
-labelsEl.appendChild(css2d.domElement);
+el('labels').appendChild(css2d.domElement);
 
-// Post-processing (half-res bloom)
-const composer = new THREE.EffectComposer(renderer);
-composer.setSize(window.innerWidth, window.innerHeight);
+// Post-processing (bloom). It draws into its own buffer, so the smooth edges have to be asked for there.
+const Buffer = renderer.capabilities.isWebGL2 ? THREE.WebGLMultisampleRenderTarget : THREE.WebGLRenderTarget;
+const composer = new THREE.EffectComposer(renderer, new Buffer(1, 1, { minFilter:THREE.LinearFilter, magFilter:THREE.LinearFilter, format:THREE.RGBAFormat }));
 composer.addPass(new THREE.RenderPass(scene, camera));
-const bloom = new THREE.UnrealBloomPass(
-  new THREE.Vector2(window.innerWidth/2, window.innerHeight/2),
-  0.85, 0.4, 0.12
-);
-composer.addPass(bloom);
+composer.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(256, 256), 0.85, 0.4, 0.12));
+
+function setSizes(){
+  const w = window.innerWidth, h = window.innerHeight;
+  // sharp on a phone, but no more pixels than a small graphics chip can keep up with
+  const ratio = Math.min(window.devicePixelRatio, 2, Math.max(1, Math.sqrt(3.6e6 / (w * h))));
+  renderer.setPixelRatio(ratio);
+  renderer.setSize(w, h);
+  composer.setPixelRatio(ratio);
+  composer.setSize(w, h);
+  css2d.setSize(w, h);
+  camera.aspect = w / h;
+}
 
 // =============================================================
 // 05 LIGHTS & ENV
@@ -613,17 +725,16 @@ scene.add(routerRim);
 })();
 
 // =============================================================
-// 06 WORLD BUILD — devices, switch, router, cables, VLAN rings
+// 06 WORLD BUILD: devices, switch, router, cables, VLAN rings
 // =============================================================
 const world = new THREE.Group();
 scene.add(world);
 
-const deviceMeshes = {};   // id -> { group, body, screen, aura, port, ringDisc }
-// subif rings removed — replaced with port LEDs on router faceplate (subifLEDs)
+const deviceMeshes = {};   // id -> { group, lights, aura }. lights: the material of everything that glows on the device
 
 // Helpers
 function makeAuraDisc(color){
-  // soft radial-gradient ground disc — custom shader
+  // soft radial-gradient ground disc (custom shader)
   const geo = new THREE.RingGeometry(0.8, 1.85, 48);
   const mat = new THREE.ShaderMaterial({
     transparent:true, depthWrite:false, side:THREE.DoubleSide, blending:THREE.AdditiveBlending,
@@ -669,7 +780,7 @@ function makePC(d){
   const mon = new THREE.Mesh(monGeo, monMat);
   mon.position.set(0, 0.6, 0);
   g.add(mon);
-  // screen (emissive, on bloom layer)
+  // screen
   const scrGeo = new THREE.PlaneGeometry(0.78, 0.55);
   const scrMat = new THREE.MeshBasicMaterial({ color: vlan.color });
   const screen = new THREE.Mesh(scrGeo, scrMat);
@@ -690,7 +801,7 @@ function makePC(d){
   const aura = makeAuraDisc(vlan.color);
   g.add(aura);
   world.add(g);
-  return { group:g, screen, aura, vlan: d.vlan };
+  return { group:g, lights:scrMat, aura };
 }
 
 function makeServer(d){
@@ -702,26 +813,20 @@ function makeServer(d){
   const body = new THREE.Mesh(bodyGeo, bodyMat);
   body.position.set(0, 0.7, 0);
   g.add(body);
-  // 4 LED strip planes (emissive)
+  // 4 LED strip planes and an accent, one material for all of them
+  const lights = new THREE.MeshBasicMaterial({ color: vlan.color });
   for (let i = 0; i < 4; i++){
-    const led = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.55, 0.04),
-      new THREE.MeshBasicMaterial({ color: vlan.color })
-    );
+    const led = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.04), lights);
     led.position.set(0, 1.2 - i * 0.22, 0.426);
     g.add(led);
   }
-  // server screen-equivalent (we'll color this for "received" state)
-  const accent = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.72, 0.12),
-    new THREE.MeshBasicMaterial({ color: vlan.color })
-  );
+  const accent = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.12), lights);
   accent.position.set(0, 0.25, 0.426);
   g.add(accent);
   const aura = makeAuraDisc(vlan.color);
   g.add(aura);
   world.add(g);
-  return { group:g, screen:accent, aura, vlan:d.vlan };
+  return { group:g, lights, aura };
 }
 
 // Build all 6 devices
@@ -730,8 +835,8 @@ DEVICES.forEach(d => {
 });
 
 // SWITCH
-let switchMesh, switchGroup;
-const switchPortLEDs = []; // array of mesh, indexed by vlanOrder position
+let trunkLED;
+const switchPortLEDs = []; // array of mesh, in the order of the ports
 (function(){
   const g = new THREE.Group();
   g.position.fromArray(SWITCH_POS);
@@ -749,32 +854,28 @@ const switchPortLEDs = []; // array of mesh, indexed by vlanOrder position
   lbl.position.set(0, 0.165, 0);
   g.add(lbl);
   // 6 access port LEDs (front face), one per VLAN
-  const portXs = [-1.3, -0.78, -0.26, 0.26, 0.78, 1.3];
-  const vlanOrder = [10,20,30,40,50,60];
-  vlanOrder.forEach((v, i) => {
+  VLAN_ORDER.forEach((v, i) => {
     const ledGeo = new THREE.BoxGeometry(0.18, 0.07, 0.04);
     const ledMat = new THREE.MeshBasicMaterial({ color: VLANS[v].color });
     const led = new THREE.Mesh(ledGeo, ledMat);
-    led.position.set(portXs[i], 0, 0.49);
+    led.position.set(PORT_X[i], 0, 0.49);
     g.add(led);
     switchPortLEDs.push(led);
   });
   // trunk LED on top (router-facing)
-  const trunkLED = new THREE.Mesh(
+  trunkLED = new THREE.Mesh(
     new THREE.SphereGeometry(0.07, 12, 12),
     new THREE.MeshBasicMaterial({ color:0xf1f5ff, transparent:true })
   );
   trunkLED.position.set(0, 0.25, -0.35);
   g.add(trunkLED);
   // gentle pulse on trunk LED
-  gsap.to(trunkLED.material, { opacity:0.4, duration:0.7, yoyo:true, repeat:-1, ease:'sine.inOut' });
+  if (!calm.matches) gsap.to(trunkLED.material, { opacity:0.4, duration:0.7, yoyo:true, repeat:-1, ease:'sine.inOut' });
 
   world.add(g);
-  switchMesh = body;
-  switchGroup = g;
 })();
 
-// ROUTER — clean body with 6 small VLAN-colored "subinterface" port LEDs on the back face
+// ROUTER: clean body with 6 small VLAN-colored "subinterface" port LEDs on the front face
 let routerGroup, routerBody;
 const subifLEDs = {}; // vlan -> Mesh (small port indicator on router)
 (function(){
@@ -786,7 +887,7 @@ const subifLEDs = {}; // vlan -> Mesh (small port indicator on router)
   const base = new THREE.Mesh(baseGeo, baseMat);
   base.position.y = -0.32;
   g.add(base);
-  // body — slightly tapered top
+  // body with a slightly tapered top
   const bodyGeo = new THREE.BoxGeometry(1.8, 0.75, 1.3);
   const body = new THREE.Mesh(bodyGeo, new THREE.MeshStandardMaterial({ color:0x232b40, metalness:0.6, roughness:0.4, emissive:0x0a1a2e, emissiveIntensity:0.4 }));
   g.add(body);
@@ -797,33 +898,21 @@ const subifLEDs = {}; // vlan -> Mesh (small port indicator on router)
   );
   cap.position.y = 0.40;
   g.add(cap);
-  // front status LED bar — 4 small lights (face the viewer)
+  // front status LED bar: 4 small lights (face the viewer)
   for (let i = 0; i < 4; i++){
     const c = (i % 2 === 0) ? 0x00ff88 : 0x60a5fa;
     const led = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), new THREE.MeshBasicMaterial({ color:c }));
     led.position.set(-0.55 + i * 0.2, 0.10, 0.66);
     g.add(led);
   }
-  // 6 subinterface port indicators on FRONT face — small horizontal row of colored squares
-  // Compact, embedded into the chassis = looks like a real router faceplate
-  const vlanOrder = [10,20,30,40,50,60];
-  vlanOrder.forEach((v, i) => {
+  // 6 subinterface port indicators on the front face: a small horizontal row of colored squares
+  VLAN_ORDER.forEach((v, i) => {
     const portGeo = new THREE.BoxGeometry(0.14, 0.10, 0.04);
     const portMat = new THREE.MeshBasicMaterial({ color: VLANS[v].color });
     const port = new THREE.Mesh(portGeo, portMat);
     port.position.set(-0.65 + i * 0.26, -0.15, 0.66);
     g.add(port);
     subifLEDs[v] = port;
-    // tiny mono label below
-    const txt = document.createElement('div');
-    txt.className = 'vlan-label';
-    txt.style.fontSize = '8.5px';
-    txt.style.color = VLANS[v].css;
-    txt.style.opacity = '0.85';
-    txt.textContent = '.' + v;
-    const lbl = new THREE.CSS2DObject(txt);
-    lbl.position.set(-0.65 + i * 0.26, -0.30, 0.7);
-    g.add(lbl);
   });
 
   world.add(g);
@@ -831,19 +920,8 @@ const subifLEDs = {}; // vlan -> Mesh (small port indicator on router)
   routerBody = body;
 })();
 
-// CABLES — switch ↔ router (trunk) and switch ↔ each PC (access)
-function makeCable(p1, p2, color, mid){
-  // Quadratic curve for organic sag
-  const start = new THREE.Vector3().fromArray(p1);
-  const end = new THREE.Vector3().fromArray(p2);
-  const ctrl = mid || new THREE.Vector3((start.x+end.x)/2, Math.min(start.y,end.y) - 0.4, (start.z+end.z)/2);
-  const curve = new THREE.QuadraticBezierCurve3(start, ctrl, end);
-  const tubeGeo = new THREE.TubeGeometry(curve, 24, 0.04, 8, false);
-  const mat = new THREE.MeshStandardMaterial({ color, metalness:0.3, roughness:0.7, emissive:color, emissiveIntensity:0.15 });
-  return { mesh: new THREE.Mesh(tubeGeo, mat), curve };
-}
-const cables = [];
-// trunk: switch top → router base (animated shader cable)
+// CABLES: switch to router (trunk) and switch to each device (access)
+// trunk: switch top to router base (animated shader cable)
 let trunkCable, trunkCurve;
 (function(){
   const start = new THREE.Vector3(SWITCH_POS[0], SWITCH_POS[1] + 0.35, SWITCH_POS[2] - 0.2);
@@ -873,19 +951,27 @@ let trunkCable, trunkCurve;
   trunkCurve = curve;
 })();
 
-// access cables: each PC's switch port → PC monitor base
-DEVICES.forEach((d, i) => {
-  const portXs = [-1.3, -0.78, -0.26, 0.26, 0.78, 1.3];
-  const vlanOrder = [10,20,30,40,50,60];
-  const idx = vlanOrder.indexOf(d.vlan);
-  const portWorld = [SWITCH_POS[0] + portXs[idx], SWITCH_POS[1], SWITCH_POS[2] + 0.49];
-  const devEnd = [d.pos[0], d.pos[1] - 0.1, d.pos[2] - 0.2];
-  const cab = makeCable(portWorld, devEnd, VLANS[d.vlan].color);
-  cab.mesh.material.opacity = 0.85;
-  cab.mesh.material.transparent = true;
-  world.add(cab.mesh);
-  cables.push(cab);
+// access cables: each switch port to the base of its device
+const cables = {};   // id -> { mesh, curve }. The curve runs from the switch to the device.
+DEVICES.forEach(d => {
+  const color = VLANS[d.vlan].color;
+  const mat = new THREE.MeshStandardMaterial({ color, metalness:0.3, roughness:0.7, emissive:color, emissiveIntensity:0.15, opacity:0.85, transparent:true });
+  cables[d.id] = { mesh:new THREE.Mesh(new THREE.BufferGeometry(), mat), curve:null };
+  world.add(cables[d.id].mesh);
 });
+function layCables(){
+  const spots = SPOTS[layout()];
+  DEVICES.forEach((d, i) => {
+    const cab = cables[d.id], [x, y, z] = spots[i];
+    const start = new THREE.Vector3(SWITCH_POS[0] + PORT_X[i], SWITCH_POS[1], SWITCH_POS[2] + 0.49);
+    const end = new THREE.Vector3(x, y - 0.1, z - 0.2);
+    // Quadratic curve for organic sag
+    const ctrl = new THREE.Vector3((start.x+end.x)/2, Math.min(start.y,end.y) - 0.4, (start.z+end.z)/2);
+    cab.curve = new THREE.QuadraticBezierCurve3(start, ctrl, end);
+    cab.mesh.geometry.dispose();
+    cab.mesh.geometry = new THREE.TubeGeometry(cab.curve, 24, 0.04, 8, false);
+  });
+}
 
 // VLAN rings on the floor (one per device, hidden in Before mode)
 const vlanRingMeshes = {};
@@ -895,60 +981,83 @@ DEVICES.forEach(d => {
   const ringMat = new THREE.MeshBasicMaterial({ color:vlan.color, transparent:true, opacity:0.55, side:THREE.DoubleSide });
   const ring = new THREE.Mesh(ringGeo, ringMat);
   ring.rotation.x = -Math.PI / 2;
-  ring.position.set(d.pos[0], 0.025, d.pos[2]);
-  ring.scale.set(0.001, 0.001, 0.001);
   world.add(ring);
   vlanRingMeshes[d.id] = ring;
 });
 
+// Which of the SPOTS are in use, and everything put on them at once
+function layout(){ return shape === 'arc' && state.mode === 'before' ? 'row' : shape; }
+function placeDevices(){
+  SPOTS[layout()].forEach((s, i) => {
+    const id = DEVICES[i].id;
+    deviceMeshes[id].group.position.fromArray(s);
+    vlanRingMeshes[id].position.set(s[0], 0.025, s[2]);
+  });
+  layCables();
+  // a message on its way changes over to the new cables
+  state.activePackets.forEach(p => { p.curve = buildPacketCurve(p.srcId, p.dstId); });
+}
+
 // =============================================================
 // 07 LABELS (CSS2D)
 // =============================================================
+// The renderer centers the outer element on its point in the scene. The label itself stands on top of it.
+function makeLabel(cls, html){
+  const tag = document.createElement('div');
+  tag.className = 'tag';
+  tag.innerHTML = `<div class="${cls}">${html}</div>`;
+  return { obj:new THREE.CSS2DObject(tag), div:tag.firstChild };
+}
+const labelHeight = d => d.kind === 'server' ? 1.45 : 1.08;   // just above the device
 const deviceLabels = {};   // id -> { obj, div }
 DEVICES.forEach(d => {
-  const div = document.createElement('div');
-  div.className = 'dev-label';
-  div.innerHTML =
-    `<span class="dlvlan" style="color:${VLANS[d.vlan].css};background:${VLANS[d.vlan].css}"></span>` +
+  const css = VLANS[d.vlan].css;
+  const lbl = makeLabel('dev-label',
+    `<span class="dlvlan" style="color:${css};background:${css}"></span>` +
     `<span class="dlname">${d.label}</span>` +
     `<span class="dlip">${d.ip}</span>` +
-    `<div class="dltimeout" style="display:none">Request timed out</div>`;
-  const obj = new THREE.CSS2DObject(div);
-  // parent to device group so labels follow PCs across mode transitions
-  obj.position.set(0, 1.2, 0);
-  deviceMeshes[d.id].group.add(obj);
-  deviceLabels[d.id] = { obj, div };
+    `<div class="dlnote"></div>`);
+  // parent to device group so labels follow the devices across mode transitions
+  lbl.obj.element.classList.add('device');
+  lbl.obj.position.set(0, labelHeight(d), 0);
+  deviceMeshes[d.id].group.add(lbl.obj);
+  deviceLabels[d.id] = lbl;
 });
 
 // router & switch labels (kept in refs so setMode can swap their text/visibility)
-let routerLabelDiv, switchLabelDiv;
-(function(){
-  routerLabelDiv = document.createElement('div');
-  routerLabelDiv.className = 'vlan-label';
-  routerLabelDiv.textContent = 'Cisco 2911 · G0/0 trunk';
-  const robj = new THREE.CSS2DObject(routerLabelDiv);
-  robj.position.set(ROUTER_POS[0], ROUTER_POS[1] + 1.0, ROUTER_POS[2]);
-  scene.add(robj);
+const routerLabel = makeLabel('dev-label', '<span class="dlname">Router</span><span class="dlip">Cisco 2911</span>');
+routerLabel.obj.position.set(ROUTER_POS[0], ROUTER_POS[1] + 0.55, ROUTER_POS[2]);
+scene.add(routerLabel.obj);
+const switchLabel = makeLabel('dev-label', '');
+scene.add(switchLabel.obj);
+function nameSwitch(){
+  const after = state.mode === 'after';
+  switchLabel.div.innerHTML = after ? '<span class="dlname">Switch</span><span class="dlip">Cisco 2960</span>' : '<span class="dlname">Hub</span>';
+  // next to the trunk, or right on top when there is none
+  switchLabel.obj.position.set(SWITCH_POS[0] - (after ? 0.7 : 0), SWITCH_POS[1] + (after ? 0.9 : 0.3), SWITCH_POS[2] - 0.2);
+}
 
-  switchLabelDiv = document.createElement('div');
-  switchLabelDiv.className = 'vlan-label';
-  switchLabelDiv.textContent = 'Cisco 2960 switch';
-  const sobj = new THREE.CSS2DObject(switchLabelDiv);
-  sobj.position.set(SWITCH_POS[0], SWITCH_POS[1] + 0.6, SWITCH_POS[2]);
-  scene.add(sobj);
-})();
+// the subinterface a message comes in on, named only while the router reads
+const portLabel = makeLabel('port-label', '');
+portLabel.obj.visible = false;
+scene.add(portLabel.obj);
 
-// ACL evaluation panel (one shared CSS2DObject we reposition + repopulate)
-let aclPanelObj, aclPanelDiv, aclPanelCursor;
-(function(){
-  const div = document.createElement('div');
-  div.className = 'acl-eval-panel';
-  aclPanelDiv = div;
-  const obj = new THREE.CSS2DObject(div);
-  obj.position.set(ROUTER_POS[0] + 2.4, ROUTER_POS[1] + 0.4, ROUTER_POS[2]);
-  scene.add(obj);
-  aclPanelObj = obj;
-})();
+// The label renderer sets the display style of every label again in every frame, so hiding goes through .visible
+function showLabels(){
+  const on = state.showLabels;
+  Object.values(deviceLabels).forEach(l => { l.obj.visible = on; });
+  switchLabel.obj.visible = on && !(state.view === 'read' && routerOnly);
+  routerLabel.obj.visible = on && state.mode === 'after';
+}
+// A note under a name, in the place of the address: what this device sees or gets
+function noteOn(id, text, kind){
+  const { div } = deviceLabels[id];
+  div.classList.remove('permit', 'deny-fwd', 'deny-rep');
+  div.classList.toggle('noted', !!text);
+  if (kind) div.classList.add(kind);
+  div.querySelector('.dlnote').textContent = text || '';
+}
+function clearNotes(){ DEVICES.forEach(d => noteOn(d.id)); }
 
 // =============================================================
 // 08 PACKET SYSTEM
@@ -956,44 +1065,25 @@ let aclPanelObj, aclPanelDiv, aclPanelCursor;
 const sphereGeoSm = new THREE.SphereGeometry(0.13, 14, 14);
 const sphereGeoGlow = new THREE.SphereGeometry(0.32, 14, 14);
 
+// The way of a message: along the cables to the router, and down again to the other device.
+// path.router says how far along it stops for the router (0 to 1), a little before the port, where everybody can see it.
 function buildPacketCurve(srcId, dstId){
-  const src = DEVICE_BY_ID[srcId];
-  const dst = DEVICE_BY_ID[dstId];
-  const portXs = [-1.3, -0.78, -0.26, 0.26, 0.78, 1.3];
-  const vlanOrder = [10,20,30,40,50,60];
-  const srcPortIdx = vlanOrder.indexOf(src.vlan);
-  const dstPortIdx = vlanOrder.indexOf(dst.vlan);
-  const srcPort = new THREE.Vector3(SWITCH_POS[0] + portXs[srcPortIdx], SWITCH_POS[1] + 0.05, SWITCH_POS[2] + 0.5);
-  const dstPort = new THREE.Vector3(SWITCH_POS[0] + portXs[dstPortIdx], SWITCH_POS[1] + 0.05, SWITCH_POS[2] + 0.5);
-  const switchTop = new THREE.Vector3(SWITCH_POS[0], SWITCH_POS[1] + 0.3, SWITCH_POS[2] - 0.1);
-  const trunkUp = new THREE.Vector3(0, (SWITCH_POS[1] + ROUTER_POS[1]) / 2 + 0.6, (SWITCH_POS[2] + ROUTER_POS[2]) / 2);
-  const routerEnter = new THREE.Vector3(ROUTER_POS[0], ROUTER_POS[1] - 0.05, ROUTER_POS[2] + 0.6);
-  const routerCore = new THREE.Vector3(ROUTER_POS[0], ROUTER_POS[1], ROUTER_POS[2]);
-  const trunkDown = new THREE.Vector3(0, (SWITCH_POS[1] + ROUTER_POS[1]) / 2 + 0.6, (SWITCH_POS[2] + ROUTER_POS[2]) / 2 + 0.25);
-  const srcStart = new THREE.Vector3(src.pos[0], src.pos[1] + 0.3, src.pos[2]);
-  const dstEnd = new THREE.Vector3(dst.pos[0], dst.pos[1] + 0.3, dst.pos[2]);
-
-  const pts = [
-    srcStart,
-    srcPort,
-    switchTop,
-    trunkUp,
-    routerEnter,
-    routerCore,
-    trunkDown,
-    dstPort,
-    dstEnd,
-  ];
-  return new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.4);
+  const back = c => new THREE.QuadraticBezierCurve3(c.v2, c.v1, c.v0);
+  const up = cables[srcId].curve, down = cables[dstId].curve;
+  const there = [back(up), new THREE.LineCurve3(up.v0, trunkCurve.v0), trunkCurve];
+  const on = [back(trunkCurve), new THREE.LineCurve3(trunkCurve.v0, down.v0), down];
+  const path = new THREE.CurvePath();
+  [...there, ...on].forEach(c => path.add(c));
+  path.router = (there.reduce((sum, c) => sum + c.getLength(), 0) - 0.55) / path.getLength();
+  return path;
 }
 
 class Packet {
-  constructor({ srcId, dstId, color, vlan, kind }){
+  // atRouter: this one starts at the router instead of at a device
+  constructor({ srcId, dstId, color, atRouter }){
     this.srcId = srcId; this.dstId = dstId;
-    this.color = color; this.vlan = vlan; this.kind = kind || 'forward';
     this.curve = buildPacketCurve(srcId, dstId);
-    this.progress = 0;
-    this.alive = true;
+    this.progress = atRouter ? this.curve.router : 0;
     this.disposed = false;
 
     // head
@@ -1008,7 +1098,8 @@ class Packet {
     this.trailGeo = new THREE.BufferGeometry();
     const positions = new Float32Array(this.trailLen * 3);
     const alphas = new Float32Array(this.trailLen);
-    const startPt = this.curve.getPoint(0);
+    const startPt = this.curve.getPoint(this.progress);
+    this.head.position.copy(startPt);
     for (let i = 0; i < this.trailLen; i++){
       positions[i*3] = startPt.x; positions[i*3+1] = startPt.y; positions[i*3+2] = startPt.z;
       alphas[i] = 0;
@@ -1017,7 +1108,7 @@ class Packet {
     this.trailGeo.setAttribute('aAlpha', new THREE.BufferAttribute(alphas, 1));
     this.trailMat = new THREE.ShaderMaterial({
       transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
-      uniforms:{ uColor:{ value:new THREE.Color(color) }, uSize:{ value:8.0 } },
+      uniforms:{ uColor:{ value:new THREE.Color(color) }, uSize:{ value:8.0 * renderer.getPixelRatio() } },
       vertexShader:`
         attribute float aAlpha;
         varying float vAlpha;
@@ -1039,6 +1130,7 @@ class Packet {
         }`,
     });
     this.trail = new THREE.Points(this.trailGeo, this.trailMat);
+    this.trail.frustumCulled = false;   // the points move, but the box around them is only worked out once
     this.trailHead = 0;
 
     scene.add(this.head);
@@ -1048,10 +1140,17 @@ class Packet {
   }
 
   setColor(color){
-    this.color = color;
     this.headMat.color.set(color);
     this.glowMat.color.set(color);
     this.trailMat.uniforms.uColor.value.set(color);
+  }
+
+  // Moves along the way: travel('router', 1.2) stops at the router, travel('end', 1.2) at the device
+  travel(to, sec){
+    return new Promise(res => gsap.to(this, {
+      progress: to === 'router' ? this.curve.router : 1,
+      duration:sec, ease:'power2.inOut', onComplete:res,
+    }));
   }
 
   pushTrailSample(p){
@@ -1072,21 +1171,17 @@ class Packet {
   }
 
   updatePosition(){
-    const t = Math.min(1, Math.max(0, this.progress));
-    const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-    const p = this.curve.getPoint(e);
+    const p = this.curve.getPoint(Math.min(1, Math.max(0, this.progress)));
     this.head.position.copy(p);
     this.pushTrailSample(p);
     // pulse breathing
-    const time = performance.now() * 0.001;
-    const s = 1 + Math.sin(time * 7 + this.curve.getPoint(0).x) * 0.12;
-    this.glow.scale.setScalar(s);
+    this.glow.scale.setScalar(1 + Math.sin(state.clock * 7) * 0.12);
   }
 
   dispose(){
     if (this.disposed) return;
     this.disposed = true;
-    this.alive = false;
+    gsap.killTweensOf(this);
     scene.remove(this.head);
     scene.remove(this.trail);
     this.trailGeo.dispose();
@@ -1098,17 +1193,18 @@ class Packet {
   }
 }
 
-// Shatter — InstancedMesh of 32 tetrahedra reused across all denies
+// Shatter: one InstancedMesh of 32 tetrahedra, used again for every deny
 let shatterMesh, shatterCount = 32;
 (function(){
   const geo = new THREE.TetrahedronGeometry(0.12, 0);
   const mat = new THREE.MeshBasicMaterial({ color:0xef4444, transparent:true, opacity:1 });
   shatterMesh = new THREE.InstancedMesh(geo, mat, shatterCount);
   shatterMesh.visible = false;
+  shatterMesh.frustumCulled = false;
   scene.add(shatterMesh);
 })();
-function playShatter(pos, color){
-  shatterMesh.material.color.set(color);
+function playShatter(pos){
+  if (calm.matches) return;
   shatterMesh.material.opacity = 1;
   shatterMesh.visible = true;
   const dummy = new THREE.Object3D();
@@ -1148,411 +1244,315 @@ function playShatter(pos, color){
 // =============================================================
 // 09 ACL CHOREOGRAPHY
 // =============================================================
-const ROUTER_ENTER_T = 0.42;
-const ROUTER_EXIT_T = 0.62;
+// Every pause runs on gsap's clock, so a hidden tab stops all of it at once
+const wait = sec => new Promise(res => gsap.delayedCall(sec, res));
 
-function setACLPanelContent(verdictPart, srcVlan, dstVlan){
-  // verdictPart = result of checkACL (has listName, rule, idx, act)
-  aclPanelDiv.classList.remove('show', 'no-acl');
-  if (!verdictPart.listName){
-    aclPanelDiv.innerHTML =
-      `<div class="eptitle">G0/0.${srcVlan} inbound <span class="epint">no ACL applied</span></div>` +
-      `<div class="ep-rule">→ permit (no inspection)</div>` +
-      `<div class="ep-hint">click or press Space to continue ▶</div>`;
-    aclPanelDiv.classList.add('no-acl');
-  } else {
-    const rules = ACLS[verdictPart.listName];
-    let html = `<div class="eptitle">${verdictPart.listName}<span class="epint">G0/0.${srcVlan} in</span></div>`;
-    html += `<div class="rule-cursor">▸</div>`;
-    rules.forEach(r => {
-      const actClass = r.act;
-      html += `<div class="ep-rule" data-rid="${r.id}">` +
-              `<span class="rnum">${r.id}</span>` +
-              `<span class="ract ${actClass}">${r.act}</span> ` +
-              `<span style="color:var(--text-mute)">${r.text.replace(/^.*?\s/, '')}</span>` +
-              `</div>`;
-    });
-    html += `<div class="ep-hint">click or press Space to continue ▶</div>`;
-    aclPanelDiv.innerHTML = html;
-    aclPanelCursor = aclPanelDiv.querySelector('.rule-cursor');
-  }
-  // delay class to enable transition
-  requestAnimationFrame(() => aclPanelDiv.classList.add('show'));
+const card = el('readCard');
+let aclPanelCursor;
+
+// What a rule is about, in words: "Finance to Sales"
+function ruleWords(rule){
+  const name = v => v === 'any' ? 'anyone' : VLANS[v].name;
+  return `${name(rule.srcVlan)} to ${name(rule.dstVlan)}`;
+}
+// The rule the way it stands in the router. On a narrow screen it breaks between sender and receiver.
+function ruleText(rule, from = 0){
+  return rule.text.split(' ').slice(from).join(' ').split(/ (?=10\.10\.\d+\.0 \S+$)/).map(t => `<span>${t}</span>`).join(' ');
 }
 
+// what: 'message' or 'reply'
+function setACLPanelContent(part, sender, what){
+  const from = VLANS[sender.vlan].name;
+  el('epTitle').textContent = part.listName ? `Rules for messages from ${from}` : `No rules for messages from ${from}`;
+  el('epInt').textContent = (part.listName ? `${part.listName}, ` : '') + `G0/0.${sender.vlan} in`;
+  el('epWhy').textContent = what === 'reply' ? `${sender.label} sends the reply, so now the rules for ${from} count.` : '';
+  el('epWhy').hidden = what !== 'reply';
+  el('epSay').textContent = '';
+  const rules = part.listName ? ACLS[part.listName] : [];
+  el('epRules').hidden = !rules.length;
+  el('epRules').innerHTML = '<li class="rule-cursor" aria-hidden="true"></li>' + rules.map(r =>
+    `<li class="ep-rule"><span class="rnum">${r.id}</span> <span class="ract ${r.act}">${r.act}</span> ${ruleWords(r)}<span class="cfg">${ruleText(r)}</span></li>`).join('');
+  aclPanelCursor = card.querySelector('.rule-cursor');
+}
+
+function showACLPanel(vlan){
+  card.classList.add('show');
+  document.body.classList.add('reading');
+  // whoever pressed Ping with the keyboard goes on with the same key
+  if (document.activeElement === el('fireBtn') || document.activeElement === el('tryBtn')) el('nextBtn').focus({ preventScroll:true });
+  // the port it comes in on: bigger, and named
+  subifLEDs[vlan].scale.setScalar(1.7);
+  portLabel.div.textContent = 'G0/0.' + vlan;
+  portLabel.div.style.color = VLANS[vlan].css;
+  portLabel.obj.position.set(ROUTER_POS[0] + (vlan < 40 ? -1.15 : 1.15), ROUTER_POS[1] - 0.95, ROUTER_POS[2] + 0.7);
+  portLabel.obj.visible = true;
+}
 function hideACLPanel(){
-  aclPanelDiv.classList.remove('show');
+  const back = card.contains(document.activeElement);
+  card.classList.remove('show');
+  document.body.classList.remove('reading');
+  Object.values(subifLEDs).forEach(led => led.scale.setScalar(1));
+  portLabel.obj.visible = false;
+  if (back) el('fireBtn').focus({ preventScroll:true });
 }
 
-// click-to-advance promise: resolves when user presses Space/clicks canvas, OR after autoMs timeout
+// Waits for "Next rule", Space or a tap on the scene, and goes on by itself after a while
 let advanceResolver = null;
 let advanceTimer = null;
-function waitForAdvance(autoMs){
+function waitForAdvance(sec, word){
+  el('nextWord').textContent = word;
   return new Promise(resolve => {
     advanceResolver = resolve;
-    clearTimeout(advanceTimer);
-    advanceTimer = setTimeout(() => {
-      if (advanceResolver === resolve){ advanceResolver = null; resolve('auto'); }
-    }, autoMs);
+    advanceTimer = gsap.fromTo('#nextFill', { scaleX:0 }, { scaleX:1, duration:sec, ease:'none', onComplete:triggerAdvance });
     document.body.classList.add('awaiting-advance');
   });
 }
 function triggerAdvance(){
-  if (advanceResolver){
-    const r = advanceResolver;
-    advanceResolver = null;
-    clearTimeout(advanceTimer);
-    document.body.classList.remove('awaiting-advance');
-    r('manual');
-  }
-}
-
-async function ruleCursorWalk(verdictPart, opts){
-  opts = opts || {};
-  const interactive = opts.interactive !== false; // default: pause for click on each rule
-  const durMul = opts.durMul || 1;
-
-  if (!verdictPart.listName){
-    // no ACL — wait for click/Space or 2s auto
-    await waitForAdvance(2000 * durMul);
-    document.body.classList.remove('awaiting-advance');
-    return;
-  }
-  const ruleEls = aclPanelDiv.querySelectorAll('.ep-rule');
-  if (!ruleEls.length) return;
-  const matchIdx = verdictPart.idx;
-  for (let i = 0; i <= matchIdx; i++){
-    const el = ruleEls[i];
-    if (aclPanelCursor) aclPanelCursor.style.top = el.offsetTop + 'px';
-    el.classList.add('considered');
-    if (i === matchIdx){
-      // final rule — brief pause then SLAM
-      await new Promise(r => setTimeout(r, 250 * durMul));
-      el.classList.remove('considered');
-      el.classList.add('matched', verdictPart.act);
-      if (verdictPart.act === 'permit') sfx.permit(); else sfx.thud();
-      if (aclPanelCursor){
-        aclPanelCursor.style.color = (verdictPart.act === 'permit') ? 'var(--ok)' : 'var(--deny)';
-      }
-      if (verdictPart.act === 'deny'){
-        gsap.fromTo(el, { x:-5 }, { x:5, duration:0.06, yoyo:true, repeat:5, ease:'sine.inOut', onComplete:()=>gsap.set(el,{x:0}) });
-      }
-      // wait for click/Space or 2s auto
-      if (interactive) await waitForAdvance(2000 * durMul);
-      else await new Promise(r => setTimeout(r, 600 * durMul));
-    } else {
-      // consider this rule; wait for click/Space or 2s auto
-      if (interactive){
-        await waitForAdvance(2000 * durMul);
-      } else {
-        await new Promise(r => setTimeout(r, 350 * durMul));
-      }
-      el.classList.remove('considered');
-    }
-  }
+  if (!advanceResolver) return;
+  const r = advanceResolver;
+  advanceResolver = null;
+  advanceTimer.kill();
   document.body.classList.remove('awaiting-advance');
+  r();
 }
 
-function bumpHitCounter(verdictPart){
-  if (!verdictPart.rule || verdictPart.rule.id === 'implicit' || verdictPart.rule.id === '(no ACL)') return;
-  verdictPart.rule.hits++;
+// The router reads its list for a message from `sender` to `receiver`. go: see firePing
+async function readRules(part, sender, receiver, what, packet, go){
+  await go(timeDilateIn());
+  setACLPanelContent(part, sender, what);
+  showACLPanel(sender.vlan);
+  aim('read');
+  const say = text => { el('epSay').textContent = text; };
+  if (!part.listName){
+    say(`There is no access list on this side of the router, so nothing is checked. The ${what} goes on.`);
+    await go(waitForAdvance(4.5, 'Go on'));
+  }
+  const ruleEls = card.querySelectorAll('.ep-rule');
+  for (let i = 0; i <= part.idx; i++){
+    const li = ruleEls[i], rule = ACLS[part.listName][i];
+    li.classList.add('considered');
+    aclPanelCursor.style.top = li.offsetTop + 'px';
+    if (i < part.idx){
+      say(`Rule ${rule.id} is about ${VLANS[rule.dstVlan].name}. This ${what} goes to ${VLANS[receiver.vlan].name}, so the router reads on.`);
+      await go(waitForAdvance(i ? 3 : 4.5, 'Next rule'));
+      li.classList.remove('considered');
+      continue;
+    }
+    // the rule that fits: brief pause, then SLAM
+    await go(wait(0.35));
+    li.classList.remove('considered');
+    li.classList.add('matched', rule.act);
+    aclPanelCursor.classList.add(rule.act);
+    bumpHitCounter(part);
+    if (rule.act === 'permit'){
+      sfx.permit();
+      say(`Rule ${rule.id} fits everyone. Permit: the ${what} goes on.`);
+    } else {
+      sfx.thud();
+      if (!calm.matches) gsap.fromTo(li, { x:-5 }, { x:5, duration:0.06, yoyo:true, repeat:5, ease:'sine.inOut', onComplete:() => gsap.set(li, { x:0 }) });
+      playShatter(packet.head.position.clone());
+      packet.dispose();
+      say(`Rule ${rule.id} fits. Deny: the ${what} stops here.`);
+    }
+    await go(waitForAdvance(4.5, 'Go on'));
+  }
+  hideACLPanel();
+  timeDilateOut();
+  aim('home');
+}
+
+function bumpHitCounter(part){
+  part.rule.hits++;
   renderACLList();
   // flash the row
-  const row = document.querySelector(`.acl-rule[data-list="${verdictPart.listName}"][data-rid="${verdictPart.rule.id}"] .rmatch`);
-  if (row){
-    row.classList.remove('flash');
-    void row.offsetWidth;  // force reflow
-    row.classList.add('flash');
-  }
+  const row = document.querySelector(`.acl-rule[data-list="${part.listName}"][data-rid="${part.rule.id}"] .rmatch`);
+  if (row) row.classList.add('flash');
 }
 
 function timeDilateIn(){
-  return gsap.to(state, { timeScale:0.28, duration:0.18, ease:'power2.out' });
+  return new Promise(res => gsap.to(state, { timeScale:0.28, duration:0.18, ease:'power2.out', overwrite:true, onComplete:res }));
 }
 function timeDilateOut(){
-  return gsap.to(state, { timeScale:1.0, duration:0.35, ease:'power2.inOut' });
+  gsap.to(state, { timeScale:1.0, duration:0.35, ease:'power2.inOut', overwrite:true });
 }
 
-let cameraSavedPos = null;
-let cameraAutoRotateSaved = false;
-function cameraZoomIn(){
-  cameraSavedPos = { pos:camera.position.clone(), tgt:controls.target.clone() };
-  cameraAutoRotateSaved = controls.autoRotate;
-  controls.autoRotate = false;
-  // compute "zoomed in" position: 78% of current radius, slight elevation push
-  const newTarget = new THREE.Vector3(0, 3.4, 1.4);
-  const newPos = camera.position.clone().multiplyScalar(0.78);
-  newPos.y = Math.max(newPos.y, 6);
-  return gsap.timeline()
-    .to(camera.position, { x:newPos.x, y:newPos.y, z:newPos.z, duration:0.45, ease:'power2.inOut' }, 0)
-    .to(controls.target, { x:newTarget.x, y:newTarget.y, z:newTarget.z, duration:0.45, ease:'power2.inOut' }, 0);
-}
-function cameraZoomOut(){
-  if (!cameraSavedPos) return;
-  controls.autoRotate = cameraAutoRotateSaved && !state.userEngagedCam;
-  return gsap.timeline()
-    .to(camera.position, { x:cameraSavedPos.pos.x, y:cameraSavedPos.pos.y, z:cameraSavedPos.pos.z, duration:0.55, ease:'power2.inOut' }, 0)
-    .to(controls.target, { x:cameraSavedPos.tgt.x, y:cameraSavedPos.tgt.y, z:cameraSavedPos.tgt.z, duration:0.55, ease:'power2.inOut' }, 0);
+// The color a device's lights have at rest. In Before mode there are no VLANs, so they're all the same.
+function restColor(d){ return new THREE.Color(state.mode === 'after' ? VLANS[d.vlan].color : 0x9fb0d0); }
+function flashLights(d, color, sec){
+  const c = deviceMeshes[d.id].lights.color, rest = restColor(d);
+  gsap.killTweensOf(c);
+  c.set(color);
+  gsap.to(c, { r:rest.r, g:rest.g, b:rest.b, duration:sec, ease:'power2.out' });
 }
 
-function pulseDestination(devId){
-  const dm = deviceMeshes[devId];
-  if (!dm) return;
-  const mat = dm.screen.material;
-  const orig = mat.color.clone();
-  gsap.to(mat.color, { r:1, g:1, b:1, duration:0.12, ease:'power1.in', onComplete:() => {
-    gsap.to(mat.color, { r:orig.r, g:orig.g, b:orig.b, duration:0.7, ease:'power2.out' });
-  }});
+function pulseDestination(d){
+  flashLights(d, 0xffffff, 0.7);
   // ring pulse on aura
-  if (dm.aura){
-    const auraMat = dm.aura.material;
-    gsap.fromTo(auraMat.uniforms.uOpacity, { value:1.4 }, { value:state.mode === 'after' ? 0.7 : 0, duration:1.1, ease:'power2.out' });
-  }
+  gsap.fromTo(deviceMeshes[d.id].aura.material.uniforms.uOpacity, { value:1.4 }, { value:0.7, duration:1.1, ease:'power2.out' });
   // label flash
-  const lbl = deviceLabels[devId];
-  if (lbl){
-    lbl.div.classList.add('received');
-    setTimeout(() => lbl.div.classList.remove('received'), 800);
-  }
+  const { div } = deviceLabels[d.id];
+  div.classList.add('received');
+  gsap.delayedCall(0.8, () => div.classList.remove('received'));
 }
 
-function showSourceTimeout(devId){
-  const lbl = deviceLabels[devId];
-  if (!lbl) return;
-  const tdiv = lbl.div.querySelector('.dltimeout');
-  if (!tdiv) return;
-  tdiv.style.display = 'block';
-  tdiv.textContent = 'Request timed out';
-  lbl.div.classList.add('timeout');
-  setTimeout(() => {
-    lbl.div.classList.remove('timeout');
-    tdiv.style.display = 'none';
-  }, 2400);
-}
-
-function showCaption(title, body, kind){
-  const t = document.querySelector('#captionToast .ctitle');
-  const b = document.querySelector('#captionToast .cbody');
-  const root = document.getElementById('captionToast');
-  t.textContent = title;
-  b.textContent = body;
-  root.classList.remove('deny', 'permit');
-  if (kind) root.classList.add(kind);
-  root.classList.add('show');
-  // no auto-hide — persists until user closes via X (or until the next caption replaces this one)
-}
-function hideCaption(){
-  document.getElementById('captionToast').classList.remove('show');
-}
-
-// Permit pulse — flash the destination port LED + brief router glow
+// Permit pulse: the two port LEDs and a brief router glow
 function flashPermitArc(srcVlan, dstVlan){
-  // pulse src and dst port LEDs
   [srcVlan, dstVlan].forEach(v => {
-    const led = subifLEDs[v];
-    if (!led) return;
-    const orig = led.material.color.clone();
     gsap.timeline()
-      .to(led.scale, { x:1.6, y:1.6, z:1.6, duration:0.12, ease:'power2.out' })
-      .to(led.scale, { x:1, y:1, z:1, duration:0.5, ease:'power2.in' });
+      .to(subifLEDs[v].scale, { x:1.6, y:1.6, z:1.6, duration:0.12, ease:'power2.out' })
+      .to(subifLEDs[v].scale, { x:1, y:1, z:1, duration:0.5, ease:'power2.in' });
   });
-  // router body emissive flash
-  const m = routerBody.material;
-  const startE = m.emissiveIntensity;
   gsap.timeline()
-    .to(m, { emissiveIntensity:1.2, duration:0.15, ease:'power2.out' })
-    .to(m, { emissiveIntensity:startE, duration:0.55, ease:'power2.in' });
+    .to(routerBody.material, { emissiveIntensity:1.2, duration:0.15, ease:'power2.out' })
+    .to(routerBody.material, { emissiveIntensity:0.4, duration:0.55, ease:'power2.in' });
 }
 
 // THE master fire-ping sequence
+let pingNo = 0;    // goes up with every ping, and when one is called off
 async function firePing(srcId, dstId){
-  if (state.busy || state.mode !== 'after') return;
-  if (srcId === dstId) return;
-  state.busy = true;
-  document.getElementById('fireBtn').disabled = true;
+  if (state.busy || state.mode !== 'after' || srcId === dstId) return;
+  const no = ++pingNo;
+  // Waits for one step. If this ping is called off in the meantime, the step never ends, so nothing after it happens.
+  const go = step => new Promise(res => step.then(v => { if (no === pingNo) res(v); }));
 
   const src = DEVICE_BY_ID[srcId], dst = DEVICE_BY_ID[dstId];
   const verdict = evaluatePacket(src.vlan, dst.vlan);
+  const colorOf = d => VLANS[d.vlan].color;
+  setBusy(true);
+  aim('home');
 
-  // Update status panel
-  document.getElementById('statusSrc').textContent = `${src.label} (${src.ip})`;
-  document.getElementById('statusDst').textContent = `${dst.label} (${dst.ip})`;
-  setVerdictPill('pending', '...');
-
-  // Spawn forward packet
-  const fwdPacket = new Packet({ srcId, dstId, color: VLANS[src.vlan].color, vlan: src.vlan, kind:'forward' });
-  if (!state.audioMuted) sfx.whoosh();
-
-  // Travel to router
-  await new Promise(res => {
-    gsap.to(fwdPacket, { progress: ROUTER_ENTER_T, duration: 1.0, ease:'power2.inOut', onComplete: res });
-  });
-
-  // Arrive at router — start ACL evaluation
-  await timeDilateIn();
-  cameraZoomIn();
-  setACLPanelContent(verdict.fwd, src.vlan, dst.vlan);
-  await new Promise(res => setTimeout(res, 280)); // allow panel to fade in
-  await ruleCursorWalk(verdict.fwd, { interactive:true, durMul:1.0 });
-  bumpHitCounter(verdict.fwd);
+  // ============ THE MESSAGE ============
+  clearNotes();
+  noteOn(srcId, 'waiting');
+  say(`${src.label} sends a message to ${dst.label}. Its way goes through the router.`);
+  sfx.whoosh();
+  const message = new Packet({ srcId, dstId, color:colorOf(src) });
+  await go(message.travel('router', 1.3));
+  await go(readRules(verdict.fwd, src, dst, 'message', message, go));
 
   if (verdict.finalAct === 'deny-fwd'){
-    // packet shatters at router
-    playShatter(fwdPacket.head.position.clone(), 0xef4444);
-    fwdPacket.dispose();
-    showSourceTimeout(srcId);
-    showCaption(
-      'Denied at router',
-      `${verdict.fwd.listName} rule ${verdict.fwd.rule.id} blocked the request before it reached ${dst.label}.`,
-      'deny'
-    );
-    setVerdictPill('deny-fwd', 'DENIED');
-    setStatusVerdict('deny-fwd', 'denied (forward)');
-    setStatusMatch(`${verdict.fwd.listName} #${verdict.fwd.rule.id}`);
-    await new Promise(res => setTimeout(res, 700));
-    await timeDilateOut();
-    cameraZoomOut();
-    await new Promise(res => setTimeout(res, 600));
-    hideACLPanel();
-    state.busy = false;
-    document.getElementById('fireBtn').disabled = false;
+    // The router answers the sender itself. That's how a refused message differs from a lost reply.
+    say(`Stopped. The router sends a note back to ${src.label}.`);
+    const note = new Packet({ srcId:srcId, dstId:srcId, color:0xef4444, atRouter:true });
+    await go(note.travel('end', 1.3));
+    note.dispose();
+    finishPing('deny-fwd', src, dst, verdict.fwd);
     return;
   }
 
-  // Permit forward — flash arc, recolor packet, travel to destination
   flashPermitArc(src.vlan, dst.vlan);
-  fwdPacket.setColor(VLANS[dst.vlan].color);
-  await timeDilateOut();
-  cameraZoomOut();
-  hideACLPanel();
+  message.setColor(colorOf(dst));    // it leaves the router in the other VLAN
+  say(`Let through. The message goes on to ${dst.label}.`);
+  await go(message.travel('end', 1.3));
+  message.dispose();
+  pulseDestination(dst);
 
-  await new Promise(res => {
-    gsap.to(fwdPacket, { progress: 1, duration: 1.0, ease:'power2.out', onComplete: res });
-  });
-  pulseDestination(dstId);
-  fwdPacket.dispose();
-
-  // ============ REPLY LEG ============
-  await new Promise(res => setTimeout(res, 250));
-  const replyPacket = new Packet({ srcId: dstId, dstId: srcId, color: VLANS[dst.vlan].color, vlan: dst.vlan, kind:'reply' });
-
-  await new Promise(res => {
-    gsap.to(replyPacket, { progress: ROUTER_ENTER_T, duration: 1.0, ease:'power2.inOut', onComplete: res });
-  });
+  // ============ THE REPLY ============
+  say(`${dst.label} got it and sends a reply.`);
+  await go(wait(0.8));
+  const reply = new Packet({ srcId:dstId, dstId:srcId, color:colorOf(dst) });
+  await go(reply.travel('router', 1.3));
 
   if (verdict.finalAct === 'deny-rep'){
-    // ACL inspection on reply leg — interactive (the dramatic moment)
-    await timeDilateIn();
-    cameraZoomIn();
-    setACLPanelContent(verdict.rep, dst.vlan, src.vlan);
-    await new Promise(res => setTimeout(res, 280));
-    await ruleCursorWalk(verdict.rep, { interactive:true, durMul:1.0 });
-    bumpHitCounter(verdict.rep);
-    playShatter(replyPacket.head.position.clone(), 0xef4444);
-    replyPacket.dispose();
-    showSourceTimeout(srcId);
-    showCaption(
-      'Stateless ACL — reply blocked',
-      `${verdict.rep.listName} rule ${verdict.rep.rule.id} dropped the return packet on the way back to ${src.label}. ACLs inspect each direction independently.`,
-      'deny'
-    );
-    setVerdictPill('deny-rep', 'STATELESS');
-    setStatusVerdict('deny-rep', 'denied (reply)');
-    setStatusMatch(`${verdict.rep.listName} #${verdict.rep.rule.id}`);
-    await new Promise(res => setTimeout(res, 900));
-    await timeDilateOut();
-    cameraZoomOut();
-    await new Promise(res => setTimeout(res, 600));
-    hideACLPanel();
+    await go(readRules(verdict.rep, dst, src, 'reply', reply, go));
+    say(`${src.label} is still waiting. Nobody tells it that the reply was stopped.`);
+    await go(wait(2.6));
   } else {
-    // permit reply — quick visual through reply ACL (no slow-mo, no panel) then finish
+    // nothing stops this one, so the router reads its rules without slow motion
     if (verdict.rep.listName) bumpHitCounter(verdict.rep);
-    await new Promise(res => {
-      gsap.to(replyPacket, { progress:1, duration:1.0, ease:'power2.out', onComplete:res });
-    });
-    pulseDestination(srcId);
-    if (!state.audioMuted) sfx.ping();
-    replyPacket.dispose();
-    setVerdictPill('permit', 'PERMIT');
-    setStatusVerdict('permit', 'permitted (round-trip)');
-    setStatusMatch(verdict.fwd.listName ? `${verdict.fwd.listName} #${verdict.fwd.rule.id}` : '(no ACL on src)');
+    flashPermitArc(dst.vlan, src.vlan);
+    reply.setColor(colorOf(src));
+    await go(reply.travel('end', 1.3));
+    reply.dispose();
+    pulseDestination(src);
+    sfx.ping();
   }
+  finishPing(verdict.finalAct, src, dst, verdict.finalAct === 'permit' ? verdict.fwd : verdict.rep);
+}
 
-  state.busy = false;
-  document.getElementById('fireBtn').disabled = false;
+// How a ping can end: a word, a sentence, what the sender's screen shows in Packet Tracer, and the short form for its label
+const ENDS = {
+  'permit': {
+    word: 'It works',
+    say:  (src, dst) => `${dst.label} got the message, and the reply came back.`,
+    sees: (src, dst) => `Reply from ${dst.ip}`,
+    note: 'got a reply',
+  },
+  'deny-fwd': {
+    word: 'Refused',
+    say:  (src, dst, part) => `The router stopped the message (${part.listName}, rule ${part.rule.id}) and told ${src.label}.`,
+    sees: src => `Reply from ${VLANS[src.vlan].gw}: Destination host unreachable.`,
+    note: 'unreachable',
+  },
+  'deny-rep': {
+    word: 'Reply lost',
+    say:  (src, dst, part) => `${dst.label} got the message. The router stopped the reply (${part.listName}, rule ${part.rule.id}), and nobody told ${src.label}.`,
+    sees: () => 'Request timed out.',
+    note: 'timed out',
+  },
+};
+function finishPing(end, src, dst, part){
+  const { word, say:sentence, sees, note } = ENDS[end];
+  say(sentence(src, dst, part), end, word);
+  el('sees').hidden = false;
+  el('seesWho').textContent = `${src.label} sees:`;
+  el('seesText').textContent = sees(src, dst);
+  noteOn(src.id, note, end);
+  // the side panel changes all at once, so it never mixes two pings
+  el('statusPanel').classList.remove('empty');
+  el('statusVerdict').className = 'vtag ' + end;
+  el('statusVerdict').textContent = word;
+  el('statusSrc').textContent = `${src.label} (${src.ip})`;
+  el('statusDst').textContent = `${dst.label} (${dst.ip})`;
+  el('statusMatch').textContent = part.listName ? `${part.listName}, rule ${part.rule.id}` : `no list for ${VLANS[src.vlan].name}`;
+  offerNext(end, src);
+  setBusy(false);
+}
+
+// A refused message and a lost reply look different to the sender. After one of them, offer the other one.
+function offerNext(end, src){
+  const want = end === 'deny-rep' ? 'deny-fwd' : 'deny-rep';
+  const find = s => DEVICES.find(d => d !== s && evaluatePacket(s.vlan, d.vlan).finalAct === want);
+  const from = find(src) ? src : DEVICE_BY_ID.finance, to = find(from);
+  el('tryBtn').textContent = `Now try ${VLANS[from.vlan].name} to ${VLANS[to.vlan].name}`;
+  el('tryBtn').onclick = () => { setPair(from.id, to.id); firePing(from.id, to.id); };
+  el('tryBtn').hidden = false;
+}
+
+// Calls a running ping off, for example when somebody switches to Before
+function stopPing(){
+  if (!state.busy) return;
+  pingNo++;
+  [...state.activePackets].forEach(p => p.dispose());
+  if (advanceTimer) advanceTimer.kill();
+  advanceResolver = null;
+  document.body.classList.remove('awaiting-advance');
+  hideACLPanel();
+  timeDilateOut();
+  setBusy(false);
+}
+function setBusy(on){
+  state.busy = on;
+  document.body.classList.toggle('busy', on);
+  // The button only looks switched off. Really switching it off would take the focus away from a keyboard.
+  el('fireBtn').setAttribute('aria-disabled', on);
+  el('srcSelect').disabled = el('dstSelect').disabled = on;
+  if (on){ el('sees').hidden = true; el('tryBtn').hidden = true; }
 }
 
 // =============================================================
-// 10 BROADCAST STORM (Before mode)
+// 10 THE HUB (Before mode)
 // =============================================================
-let storm = null;
-function buildStorm(){
-  const COUNT = 240;
-  const positions = new Float32Array(COUNT * 3);
-  const seeds = new Float32Array(COUNT * 3);
-  const origins = new Float32Array(COUNT * 3);
-  for (let i = 0; i < COUNT; i++){
-    // Use Before-mode (flat row) PC positions as emission origins
-    const flat = PC_FLAT_POSITIONS[i % PC_FLAT_POSITIONS.length];
-    const ox = flat[0], oy = flat[1] + 0.4, oz = flat[2];
-    positions[i*3] = ox; positions[i*3+1] = oy; positions[i*3+2] = oz;
-    origins[i*3] = ox; origins[i*3+1] = oy; origins[i*3+2] = oz;
-    seeds[i*3] = 0.3 + Math.random() * 1.4;
-    seeds[i*3+1] = Math.random() * 6.28;
-    seeds[i*3+2] = Math.random() * 6.28;
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geo.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 3));
-  geo.setAttribute('aOrigin', new THREE.BufferAttribute(origins, 3));
-  const mat = new THREE.ShaderMaterial({
-    transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
-    uniforms:{ uTime:{ value:0 }, uFade:{ value:1.0 } },
-    vertexShader:`
-      attribute vec3 aSeed;
-      attribute vec3 aOrigin;
-      uniform float uTime;
-      varying float vGlow;
-      varying vec3 vColor;
-      void main(){
-        vec3 p = aOrigin + vec3(
-          sin(uTime * aSeed.x + aSeed.y) * 6.5,
-          abs(sin(uTime * 0.6 + aSeed.y)) * 3.5,
-          cos(uTime * aSeed.x + aSeed.z) * 6.5
-        );
-        vec4 mv = modelViewMatrix * vec4(p, 1.0);
-        gl_PointSize = (5.0 + 4.0 * sin(uTime + aSeed.x)) * (15.0 / -mv.z);
-        gl_Position = projectionMatrix * mv;
-        vGlow = 0.5 + 0.5 * sin(uTime * 2.0 + aSeed.y);
-        // hue based on seed
-        vColor = mix(vec3(1.0, 0.5, 0.2), vec3(1.0, 0.85, 0.3), aSeed.x * 0.4);
-      }`,
-    fragmentShader:`
-      varying float vGlow;
-      varying vec3 vColor;
-      uniform float uFade;
-      void main(){
-        float d = length(gl_PointCoord - vec2(0.5));
-        if (d > 0.5) discard;
-        float a = smoothstep(0.5, 0.0, d) * vGlow * uFade;
-        gl_FragColor = vec4(vColor, a * 0.85);
-      }`,
-  });
-  const pts = new THREE.Points(geo, mat);
-  scene.add(pts);
-  return { pts, mat, geo };
-}
-
-// ---- Broadcast packets (Before mode) ----
-// Lightweight meshes that travel PC -> hub then fan out to all 5 other PCs.
+// One message after another: a random device sends to another one, and the hub copies it to all five others.
 const broadcastPackets = [];
-const sphereGeoBcast = new THREE.SphereGeometry(0.10, 10, 10);
-const sphereGeoBcastGlow = new THREE.SphereGeometry(0.22, 10, 10);
+const sphereGeoBcast = new THREE.SphereGeometry(0.13, 10, 10);
+const sphereGeoBcastGlow = new THREE.SphereGeometry(0.28, 10, 10);
 
 function makeBroadcastPacket(color){
   const head = new THREE.Mesh(sphereGeoBcast, new THREE.MeshBasicMaterial({ color }));
   const glow = new THREE.Mesh(sphereGeoBcastGlow, new THREE.MeshBasicMaterial({ color, transparent:true, opacity:0.4, blending:THREE.AdditiveBlending, depthWrite:false }));
   head.add(glow);
+  head.visible = false;
   scene.add(head);
   broadcastPackets.push(head);
   return head;
@@ -1560,365 +1560,291 @@ function makeBroadcastPacket(color){
 function disposeBroadcastPacket(p){
   scene.remove(p);
   p.material.dispose();
-  if (p.children[0]) p.children[0].material.dispose();
-  const idx = broadcastPackets.indexOf(p);
-  if (idx >= 0) broadcastPackets.splice(idx, 1);
-}
-function flashPCReceived(devId, color){
-  const dm = deviceMeshes[devId];
-  if (!dm) return;
-  const cTarget = new THREE.Color(color || 0xffffff);
-  const cOrig = dm.screen.material.color.clone();
-  gsap.timeline()
-    .to(dm.screen.material.color, { r:cTarget.r, g:cTarget.g, b:cTarget.b, duration:0.06 })
-    .to(dm.screen.material.color, { r:cOrig.r, g:cOrig.g, b:cOrig.b, duration:0.45, ease:'power2.out' });
+  p.children[0].material.dispose();
+  broadcastPackets.splice(broadcastPackets.indexOf(p), 1);
 }
 
-const bcStats = { broadcasts:0, framesForwarded:0, framesUseful:0, frameTime:0 };
-let beforeFireCooldown = 0;
-const HUB_POS = new THREE.Vector3(SWITCH_POS[0], SWITCH_POS[1] + 0.20, SWITCH_POS[2]);
+const hubStats = { sent:0, copies:0, wasted:0 };
+function showHubStats(){
+  el('bsSent').textContent = hubStats.sent;
+  el('bsCopies').textContent = hubStats.copies;
+  el('bsWasted').textContent = hubStats.wasted;
+}
 
-function fireBeforeBroadcast(){
-  // pick random source
+let hubTl = null;    // the message that is on its way
+function hubMessage(){
   const src = DEVICES[Math.floor(Math.random() * DEVICES.length)];
-  const intendedDst = DEVICES.filter(d => d.id !== src.id)[Math.floor(Math.random() * 5)];
-  const fromPos = deviceMeshes[src.id].group.position.clone().add(new THREE.Vector3(0, 0.5, 0));
-  const color = 0xfacc15;  // yellow = unsegmented broadcast traffic
+  const others = DEVICES.filter(d => d !== src);
+  const dst = others[Math.floor(Math.random() * others.length)];
+  const yellow = 0xfacc15;
+  const tl = hubTl = gsap.timeline({ onComplete:hubMessage });
 
-  // stage 1: src PC → hub
-  const stage1 = makeBroadcastPacket(color);
-  stage1.position.copy(fromPos);
-  // briefly highlight src PC screen
-  flashPCReceived(src.id, 0xffffff);
-  // pulse trunk LED area / switch LEDs
-  switchPortLEDs.forEach(led => {
-    gsap.fromTo(led.material.color, { r:0.95, g:0.85, b:0.3 }, { r:0.7, g:0.7, b:0.78, duration:0.5 });
+  // along a cable, from t = 0 at the hub to t = 1 at the device. With less motion wanted, only the result shows.
+  const ride = (id, from, to, at, sec) => {
+    if (calm.matches) return;
+    const p = makeBroadcastPacket(yellow), way = { t:from }, curve = cables[id].curve;
+    tl.set(p, { visible:true }, at);
+    tl.to(way, { t:to, duration:sec, ease:'power1.inOut', onUpdate(){ curve.getPointAt(way.t, p.position); } }, at);
+    tl.call(disposeBroadcastPacket, [p], at + sec);
+  };
+
+  // stage 1: sender to hub
+  tl.call(() => { clearNotes(); noteOn(src.id, `to ${dst.label}`); flashLights(src, 0xffffff, 0.8); }, null, 0);
+  ride(src.id, 1, 0, 0.3, 0.8);
+  // stage 2: hub to ALL the others at the same time (the copies are the point)
+  tl.call(() => {
+    switchPortLEDs.forEach(led => gsap.fromTo(led.material.color, { r:0.98, g:0.8, b:0.08 }, { r:0.85, g:0.85, b:0.9, duration:0.5 }));
+    hubStats.sent++;
+    hubStats.copies += others.length;
+    hubStats.wasted += others.length - 1;
+    showHubStats();
+  }, null, 1.1);
+  others.forEach(d => {
+    ride(d.id, 0, 1, 1.15, 0.9);
+    tl.call(() => {
+      const meant = d === dst;
+      flashLights(d, meant ? 0x22c55e : 0xef4444, 1.6);
+      noteOn(d.id, meant ? 'for me' : 'not for me', meant ? 'permit' : 'deny-fwd');
+    }, null, 2.05);
   });
-
-  gsap.to(stage1.position, {
-    x: HUB_POS.x, y: HUB_POS.y, z: HUB_POS.z,
-    duration: 0.55, ease:'power2.in',
-    onComplete: () => {
-      disposeBroadcastPacket(stage1);
-      // stage 2: hub → ALL other PCs simultaneously (the fan-out — this is the point)
-      DEVICES.forEach(d => {
-        if (d.id === src.id) return;
-        const isIntended = (d.id === intendedDst.id);
-        const targetColor = isIntended ? 0xfacc15 : 0xfacc15;  // same yellow
-        const p = makeBroadcastPacket(targetColor);
-        p.position.copy(HUB_POS);
-        const toPos = deviceMeshes[d.id].group.position.clone().add(new THREE.Vector3(0, 0.5, 0));
-        gsap.to(p.position, {
-          x: toPos.x, y: toPos.y, z: toPos.z,
-          duration: 0.65 + Math.random() * 0.15, ease:'power2.out',
-          onComplete: () => {
-            // intended target turns green; collateral devices flash a "nope, not for me" red glance
-            flashPCReceived(d.id, isIntended ? 0x22c55e : 0xef4444);
-            disposeBroadcastPacket(p);
-          }
-        });
-      });
-      bcStats.broadcasts++;
-      bcStats.framesForwarded += 5;   // hub forwards to 5 ports
-      bcStats.framesUseful   += 1;   // only 1 of those 5 was the intended target
-    }
-  });
+  tl.to({}, { duration:2 }, 2.1);    // time to read it
 }
-
-let bsCollisionEl, bsCRCEl, bsBcastEl, bsIsoEl;
-function updateBeforeStats(t, dtRaw){
-  if (state.mode !== 'before') return;
-  if (!bsCollisionEl){
-    bsCollisionEl = document.getElementById('bsCollision');
-    bsCRCEl = document.getElementById('bsCRC');
-    bsBcastEl = document.getElementById('bsBcast');
-    bsIsoEl = document.getElementById('bsIso');
-  }
-  const wasted = bcStats.framesForwarded > 0
-    ? ((bcStats.framesForwarded - bcStats.framesUseful) / bcStats.framesForwarded) * 100
-    : 80;
-  bsCollisionEl.textContent = wasted.toFixed(1) + '%';
-  bsCRCEl.textContent = bcStats.framesForwarded.toLocaleString();
-  bsBcastEl.textContent = bcStats.broadcasts.toLocaleString();
-  // devices isolated is always 0 in hub mode — every device hears every frame
-  if (bsIsoEl) bsIsoEl.textContent = '0 / 6';
-}
-
-// auto-fire driver
-function tickBeforeMode(dtRaw){
-  if (state.mode !== 'before') return;
-  beforeFireCooldown -= dtRaw;
-  if (beforeFireCooldown <= 0){
-    beforeFireCooldown = 1.6 + Math.random() * 0.8;
-    fireBeforeBroadcast();
-  }
-}
-function clearBeforeBroadcasts(){
-  // dispose all in-flight broadcast packets and kill their tweens
-  while (broadcastPackets.length){
-    const p = broadcastPackets[0];
-    gsap.killTweensOf(p.position);
-    disposeBroadcastPacket(p);
-  }
+function stopHub(){
+  if (hubTl) hubTl.kill();
+  hubTl = null;
+  while (broadcastPackets.length) disposeBroadcastPacket(broadcastPackets[0]);
+  clearNotes();
 }
 
 // =============================================================
-// 11 MODE TRANSITION (Before ↔ After)
+// 11 MODE TRANSITION (Before / After)
 // =============================================================
-const PC_FLAT_POSITIONS = DEVICES.map((d, i) => [-10 + i * 4, 0.5, 8.0]);
-const PC_AFTER_POSITIONS = DEVICES.map(d => [...d.pos]);
-
+let modeTl = null;
 function setMode(mode){
   if (state.mode === mode) return;
+  stopPing();
+  stopHub();
+  if (modeTl) modeTl.kill();    // whoever switches back and forth quickly gets the last choice, not a mix
   state.mode = mode;
-  document.querySelectorAll('#modeSwitch button').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+  const after = mode === 'after';
+  document.body.classList.toggle('before', !after);
+  document.querySelectorAll('#modeSwitch button').forEach(b => {
+    b.classList.toggle('active', b.dataset.mode === mode);
+    b.setAttribute('aria-pressed', b.dataset.mode === mode);
+  });
 
-  if (mode === 'before'){
-    document.getElementById('beforeStats').classList.add('active');
-    document.getElementById('bottomHud').style.opacity = '0.25';
-    document.getElementById('bottomHud').style.pointerEvents = 'none';
-    document.getElementById('rightPanel').style.opacity = '0.3';
-    document.getElementById('rightPanel').style.pointerEvents = 'none';
-    // reset stats
-    bcStats.broadcasts = 0; bcStats.framesForwarded = 0; bcStats.framesUseful = 0;
+  // the device names stay, the addresses change
+  DEVICES.forEach(d => { deviceLabels[d.id].div.querySelector('.dlip').textContent = after ? d.ip : flatIP(d); });
+  nameSwitch();
+  buildDeviceList();
+  showLabels();
+  if (after) ready();
+  else { hubStats.sent = hubStats.copies = hubStats.wasted = 0; showHubStats(); }
 
-    const tl = gsap.timeline();
-    // hide vlan rings + auras
+  const tl = modeTl = gsap.timeline();
+  // cables off while the devices move
+  DEVICES.forEach(d => tl.to(cables[d.id].mesh.material, { opacity:0, duration:0.3 }, 0));
+  SPOTS[layout()].forEach(([x, y, z], i) => {
+    const d = DEVICES[i], rest = restColor(d);
+    tl.to(deviceMeshes[d.id].group.position, { x, y, z, duration:1.0, ease:'power3.inOut' }, 0.1 + i * 0.04);
+    // VLAN rings, auras and colors only exist in After mode
+    const ring = vlanRingMeshes[d.id];
+    tl.to(ring.scale, after ? { x:1, y:1, z:1, duration:0.7, ease:'back.out(1.6)' } : { x:0.001, y:0.001, z:0.001, duration:0.5, ease:'power2.in' }, after ? 0.5 + i * 0.05 : 0);
+    tl.to(deviceMeshes[d.id].aura.material.uniforms.uOpacity, { value: after ? 0.7 : 0, duration:0.5 }, after ? 0.5 + i * 0.05 : 0);
+    gsap.killTweensOf(deviceMeshes[d.id].lights.color);
+    tl.to(deviceMeshes[d.id].lights.color, { r:rest.r, g:rest.g, b:rest.b, duration:0.6 }, 0.3);
+    const port = after ? rest : new THREE.Color(0.85, 0.85, 0.9);
+    gsap.killTweensOf(switchPortLEDs[i].material.color);
+    tl.to(switchPortLEDs[i].material.color, { r:port.r, g:port.g, b:port.b, duration:0.6 }, 0.4);
+  });
+  // router, trunk and their light: a flat network has none
+  if (after) tl.set(routerGroup, { visible:true }, 0.5);
+  tl.to(routerGroup.scale, after ? { x:1, y:1, z:1, duration:0.6, ease:'back.out(1.4)' } : { x:0.001, y:0.001, z:0.001, duration:0.5, ease:'power2.in' }, after ? 0.5 : 0);
+  if (!after) tl.set(routerGroup, { visible:false }, 0.5);
+  tl.set([trunkCable, trunkLED], { visible:after }, after ? 0.9 : 0.3);
+  tl.to(routerRim, { intensity: after ? 1.6 : 0, duration:0.5 }, after ? 0.7 : 0);
+  // cables back on, to the new places
+  tl.call(() => {
+    placeDevices();
     DEVICES.forEach(d => {
-      tl.to(vlanRingMeshes[d.id].scale, { x:0.001, y:0.001, z:0.001, duration:0.5, ease:'power2.in' }, 0);
-      tl.to(deviceMeshes[d.id].aura.material.uniforms.uOpacity, { value:0, duration:0.5 }, 0);
+      const color = after ? VLANS[d.vlan].color : 0x8fa0c4, mat = cables[d.id].mesh.material;
+      mat.color.set(color); mat.emissive.set(color);
     });
-    // move PCs to flat row
-    DEVICES.forEach((d, i) => {
-      const fp = PC_FLAT_POSITIONS[i];
-      tl.to(deviceMeshes[d.id].group.position, { x:fp[0], y:fp[1], z:fp[2], duration:1.0, ease:'power3.inOut' }, 0.1 + i * 0.04);
-    });
-    // hide router entirely (no segmentation = no router relevance)
-    // scale tween animates shrink, then set visible:false so CSS2D port labels (.10..60) also hide
-    tl.to(routerGroup.scale, { x:0.001, y:0.001, z:0.001, duration:0.6, ease:'power2.in' }, 0);
-    tl.set(routerGroup, { visible:false }, 0.6);
-    routerLabelDiv.style.opacity = '0';
-    // hide trunk + access cables (trunk uses ShaderMaterial — toggle visibility directly)
-    if (trunkCable) tl.set(trunkCable, { visible:false }, 0.4);
-    cables.forEach(cab => {
-      tl.to(cab.mesh.material, { opacity:0, duration:0.5 }, 0);
-      tl.set(cab.mesh, { visible:false }, 0.5);
-    });
-    // dim router rim light
-    tl.to(routerRim, { intensity:0, duration:0.4 }, 0);
-    // recolor switch port LEDs to neutral white (hub = no VLAN awareness)
-    switchPortLEDs.forEach(led => {
-      tl.to(led.material.color, { r:0.85, g:0.85, b:0.9, duration:0.6 }, 0.4);
-    });
-    // relabel switch
-    switchLabelDiv.textContent = 'HUB · all traffic flooded to all ports';
-    switchLabelDiv.style.color = '#facc15';
-
-    // start broadcast loop after transition completes
-    tl.call(() => {
-      beforeFireCooldown = 0.4;
-      showCaption('No segmentation', 'With a hub (or VLAN-less switch), every frame floods to every device. Green = intended target. Red = received by a device that should not see it.', null);
-    }, [], 1.0);
-  } else {
-    // After
-    document.getElementById('beforeStats').classList.remove('active');
-    document.getElementById('bottomHud').style.opacity = '';
-    document.getElementById('bottomHud').style.pointerEvents = '';
-    document.getElementById('rightPanel').style.opacity = '';
-    document.getElementById('rightPanel').style.pointerEvents = '';
-
-    // kill all in-flight broadcasts
-    clearBeforeBroadcasts();
-
-    const tl = gsap.timeline();
-    // PCs to after positions
-    DEVICES.forEach((d, i) => {
-      const ap = PC_AFTER_POSITIONS[i];
-      tl.to(deviceMeshes[d.id].group.position, { x:ap[0], y:ap[1], z:ap[2], duration:1.0, ease:'power3.inOut' }, 0.0 + i * 0.05);
-    });
-    // VLAN rings + auras
-    DEVICES.forEach((d, i) => {
-      tl.to(vlanRingMeshes[d.id].scale, { x:1, y:1, z:1, duration:0.7, ease:'back.out(1.6)' }, 0.5 + i * 0.05);
-      tl.to(deviceMeshes[d.id].aura.material.uniforms.uOpacity, { value:0.7, duration:0.7 }, 0.5 + i * 0.05);
-    });
-    // restore router — show at same moment scale animates up, so port labels don't linger at collapsed position
-    tl.set(routerGroup, { visible:true }, 0.6);
-    tl.to(routerGroup.scale, { x:1, y:1, z:1, duration:0.6, ease:'back.out(1.4)' }, 0.6);
-    routerLabelDiv.style.opacity = '';
-    // restore cables
-    if (trunkCable) tl.set(trunkCable, { visible:true }, 0.6);
-    cables.forEach(cab => {
-      tl.set(cab.mesh, { visible:true }, 0.6);
-      tl.to(cab.mesh.material, { opacity:0.85, duration:0.5 }, 0.6);
-    });
-    tl.to(routerRim, { intensity:1.6, duration:0.6 }, 0.8);
-    // restore switch LEDs to per-VLAN colors
-    const vlanOrder = [10,20,30,40,50,60];
-    switchPortLEDs.forEach((led, i) => {
-      const c = new THREE.Color(VLANS[vlanOrder[i]].color);
-      tl.to(led.material.color, { r:c.r, g:c.g, b:c.b, duration:0.6 }, 0.6);
-    });
-    switchLabelDiv.textContent = 'Cisco 2960 switch';
-    switchLabelDiv.style.color = '';
-  }
+  }, null, 1.35);
+  DEVICES.forEach(d => tl.to(cables[d.id].mesh.material, { opacity:0.85, duration:0.4 }, 1.4));
+  if (!after) tl.call(hubMessage, null, 1.9);
+  if (calm.matches) tl.progress(1);
+  aim('home', 1.2);
 }
 
 // =============================================================
 // 12 UI WIRING
 // =============================================================
 function buildLegend(){
-  const ul = document.getElementById('legendList');
-  ul.innerHTML = '';
-  Object.values(VLANS).forEach(v => {
-    const li = document.createElement('li');
-    li.innerHTML = `<span class="swatch" style="background:${v.css};color:${v.css}"></span>` +
-                   `<span class="vname">VLAN ${v.id} ${v.name}</span>` +
-                   `<span class="vsubnet">${v.subnet}</span>`;
-    ul.appendChild(li);
-  });
+  el('legendList').innerHTML = Object.values(VLANS).map(v =>
+    `<li><span class="swatch" style="background:${v.css};color:${v.css}"></span>` +
+    `<span class="vname">${v.id} ${v.name}</span>` +
+    `<span class="vsubnet">${v.subnet}</span></li>`).join('');
 }
 function buildDeviceList(){
-  const ul = document.getElementById('deviceList');
-  ul.innerHTML = '';
-  DEVICES.forEach(d => {
-    const li = document.createElement('li');
-    li.innerHTML = `<span class="dswatch" style="background:${VLANS[d.vlan].css};color:${VLANS[d.vlan].css}"></span>` +
-                   `<span class="dname">${d.label}</span>` +
-                   `<span class="dip">${d.ip}</span>` +
-                   `<span class="dvlan">VLAN ${d.vlan}</span>`;
-    ul.appendChild(li);
-  });
+  const after = state.mode === 'after';
+  el('deviceBadge').textContent = after ? '6 devices' : '192.168.1.0/24';
+  el('deviceList').innerHTML = DEVICES.map(d => {
+    const css = after ? VLANS[d.vlan].css : '#9fb0d0';
+    return `<li><span class="dswatch" style="background:${css};color:${css}"></span>` +
+      `<span class="dname">${d.label}</span>` +
+      `<span class="dip">${after ? d.ip : flatIP(d)}</span>` +
+      (after ? `<span class="dvlan">VLAN ${d.vlan}</span>` : '') + '</li>';
+  }).join('');
 }
-function refreshDevListActive(){ /* no-op, list is informational only */ }
+
+// ---- the two lists and the line above them ----
+function say(text, kind, word){
+  el('sayText').textContent = text;
+  el('verdictPill').hidden = !kind;
+  el('verdictPill').className = kind || '';
+  el('verdictPill').textContent = word || '';
+}
+function setPair(src, dst){
+  state.picker = { src, dst };
+  el('srcSelect').value = src;
+  el('dstSelect').value = dst;
+  DEVICES.forEach(d => deviceLabels[d.id].div.classList.toggle('picked', d.id === src || d.id === dst));
+}
+// Before a ping: the question that it answers
+function ready(){
+  const { src, dst } = state.picker;
+  clearNotes();
+  el('sees').hidden = true;
+  el('tryBtn').hidden = true;
+  say(`Can ${DEVICE_BY_ID[src].label} reach ${DEVICE_BY_ID[dst].label}? Press Ping and watch the router decide.`);
+}
 function buildSelects(){
-  const src = document.getElementById('srcSelect');
-  const dst = document.getElementById('dstSelect');
-  src.innerHTML = ''; dst.innerHTML = '';
-  DEVICES.forEach(d => {
-    const opt1 = document.createElement('option'); opt1.value = d.id; opt1.textContent = `${d.label} · VLAN ${d.vlan}`;
-    const opt2 = document.createElement('option'); opt2.value = d.id; opt2.textContent = `${d.label} · VLAN ${d.vlan}`;
-    src.appendChild(opt1); dst.appendChild(opt2);
+  const options = DEVICES.map(d => `<option value="${d.id}">${d.label}</option>`).join('');
+  el('srcSelect').innerHTML = options;
+  el('dstSelect').innerHTML = options;
+  setPair(state.picker.src, state.picker.dst);
+  // a device can't ping itself here: choosing it a second time swaps the two
+  el('srcSelect').addEventListener('change', e => {
+    const { src, dst } = state.picker;
+    setPair(e.target.value, e.target.value === dst ? src : dst);
+    ready();
   });
-  src.value = state.picker.src;
-  dst.value = state.picker.dst;
-  src.addEventListener('change', () => { state.picker.src = src.value; refreshDevListActive(); });
-  dst.addEventListener('change', () => { state.picker.dst = dst.value; refreshDevListActive(); });
+  el('dstSelect').addEventListener('change', e => {
+    const { src, dst } = state.picker;
+    setPair(e.target.value === src ? dst : src, e.target.value);
+    ready();
+  });
 }
+
 function renderACLList(){
-  const root = document.getElementById('aclScroll');
-  let totalHits = 0;
-  let html = '';
-  // first: show no-ACL VLANs in a compact note
-  const noAclVlans = Object.entries(ACL_BY_VLAN).filter(([v, n]) => n === null).map(([v]) => v);
-  Object.entries(ACLS).forEach(([listName, rules]) => {
-    const subif = Object.entries(ACL_BY_VLAN).find(([v, n]) => n === listName);
-    const vid = subif ? subif[0] : '?';
-    html += `<div class="acl-block">`;
-    html += `<div class="acl-header">${listName} <span style="color:var(--text-mute);font-weight:400;font-size:10px">G0/0.${vid} in</span></div>`;
-    rules.forEach(r => {
-      totalHits += r.hits;
-      const text = r.text;
-      html += `<div class="acl-rule" data-list="${listName}" data-rid="${r.id}">` +
-              `<span><span class="rid">${r.id}</span> <span class="ract ${r.act}">${r.act}</span> ${text.replace(/^(deny|permit)\s+ip\s+/, '')}</span>` +
-              `<span class="rmatch">${r.hits} match${r.hits === 1 ? '' : 'es'}</span>` +
-              `</div>`;
-    });
-    html += `</div>`;
-  });
-  // add no-ACL note at bottom
-  if (noAclVlans.length){
-    html += `<div class="acl-block"><div class="acl-header no-acl">No ACL applied</div>`;
-    noAclVlans.forEach(v => {
-      html += `<div class="acl-rule" style="color:var(--text-mute)"><span>G0/0.${v} (VLAN ${v} ${VLANS[v].name})</span><span class="rmatch">— inspected</span></div>`;
-    });
-    html += `</div>`;
-  }
-  root.innerHTML = html;
-  document.getElementById('aclTotalBadge').textContent = totalHits + ' hits';
+  let total = 0;
+  const vlanOf = name => Object.keys(ACL_BY_VLAN).find(v => ACL_BY_VLAN[v] === name);
+  const row = (r, list) => {
+    total += r.hits;
+    const any = r.dstVlan === 'any';
+    return `<div class="acl-rule" data-list="${list}" data-rid="${r.id}">` +
+      `<span><span class="rid">${r.id}</span> <span class="ract ${r.act}">${r.act}</span> ${any ? 'ip any any' : ruleWords(r)}</span>` +
+      `<span class="rmatch">${r.hits} match${r.hits === 1 ? '' : 'es'}</span>` +
+      (any ? '' : `<span class="rtext">ip ${ruleText(r, 2)}</span>`) +
+      `</div>`;
+  };
+  let html = Object.entries(ACLS).map(([list, rules]) =>
+    `<div class="acl-block"><div class="acl-header">${list} <span>G0/0.${vlanOf(list)} in</span></div>${rules.map(r => row(r, list)).join('')}</div>`).join('');
+  // the networks without a list
+  const open = Object.keys(ACL_BY_VLAN).filter(v => !ACL_BY_VLAN[v]).map(v => VLANS[v].name).join(' and ');
+  html += `<div class="acl-block"><div class="acl-header"><span>No list for ${open}</span></div></div>`;
+  el('aclScroll').innerHTML = html;
+  el('aclTotalBadge').textContent = `${total} match${total === 1 ? '' : 'es'}`;
 }
 function clearACLCounters(){
   Object.values(ACLS).forEach(rules => rules.forEach(r => r.hits = 0));
   renderACLList();
-  showCaption('Counters cleared', 'clear access-list counters', null);
-}
-function setVerdictPill(kind, text){
-  const el = document.getElementById('verdictPill');
-  el.classList.remove('permit', 'deny-fwd', 'deny-rep');
-  if (kind === 'permit') el.classList.add('permit');
-  else if (kind === 'deny-fwd') el.classList.add('deny-fwd');
-  else if (kind === 'deny-rep') el.classList.add('deny-rep');
-  el.textContent = text;
-}
-function setStatusVerdict(kind, text){
-  const el = document.getElementById('statusVerdict');
-  el.className = 'vtag';
-  if (kind === 'permit') el.classList.add('permit');
-  else if (kind === 'deny-fwd') el.classList.add('deny-fwd');
-  else if (kind === 'deny-rep') el.classList.add('deny-rep');
-  else el.classList.add('idle');
-  el.textContent = text;
-}
-function setStatusMatch(text){
-  document.getElementById('statusMatch').textContent = text;
 }
 
-document.getElementById('fireBtn').addEventListener('click', () => {
-  firePing(state.picker.src, state.picker.dst);
+// ---- buttons ----
+el('fireBtn').addEventListener('click', () => {
+  if (advanceResolver) triggerAdvance();
+  else firePing(state.picker.src, state.picker.dst);
 });
+el('nextBtn').addEventListener('click', triggerAdvance);
 document.querySelectorAll('#modeSwitch button').forEach(b => {
   b.addEventListener('click', () => setMode(b.dataset.mode));
 });
-document.getElementById('clearCountersBtn').addEventListener('click', clearACLCounters);
-document.getElementById('muteBtn').addEventListener('click', () => {
+el('clearCountersBtn').addEventListener('click', clearACLCounters);
+el('muteBtn').addEventListener('click', () => {
   state.audioMuted = !state.audioMuted;
-  const btn = document.getElementById('muteBtn');
-  btn.textContent = state.audioMuted ? '🔇 Muted' : '🔊 Audio';
-  btn.classList.toggle('toggled', state.audioMuted);
+  el('muteBtn').textContent = state.audioMuted ? 'Turn sound on' : 'Turn sound off';
+  sfx.permit();    // so you hear that it's on
 });
-document.getElementById('resetCamBtn').addEventListener('click', resetCamera);
-document.getElementById('labelsBtn').addEventListener('click', () => {
+el('resetCamBtn').addEventListener('click', resetCamera);
+el('labelsBtn').addEventListener('click', () => {
   state.showLabels = !state.showLabels;
-  Object.values(deviceLabels).forEach(l => { l.div.style.display = state.showLabels ? '' : 'none'; });
-  document.getElementById('labelsBtn').classList.toggle('toggled', !state.showLabels);
+  el('labelsBtn').textContent = state.showLabels ? 'Hide labels' : 'Show labels';
+  showLabels();
 });
-document.getElementById('helpBtn').addEventListener('click', () => {
-  document.getElementById('helpDialog').classList.toggle('show');
+
+// ---- dialogs ----
+const dialogs = [el('helpDialog'), el('rulesDialog')];
+el('helpBtn').addEventListener('click', () => el('helpDialog').showModal());
+el('rulesBtn').addEventListener('click', () => el('rulesDialog').showModal());
+dialogs.forEach(d => {
+  d.querySelector('.close').addEventListener('click', () => d.close());
+  d.addEventListener('click', e => { if (e.target === d) d.close(); });    // a click next to it
 });
-document.getElementById('helpDialog').addEventListener('click', () => {
-  document.getElementById('helpDialog').classList.remove('show');
-});
-document.querySelector('#captionToast .cclose').addEventListener('click', (e) => {
-  e.stopPropagation();
-  hideCaption();
-});
+
+// Where the rules, the list of networks and the small buttons stand depends on the room there is
+const sidePanels = window.matchMedia('(min-width:1240px) and (min-height:600px)');
+const phone = window.matchMedia('(max-width:699px)');
+function placeParts(){
+  const rules = el('aclListPanel'), networks = el('legendPanel');
+  el('rulesDialog').close();
+  if (sidePanels.matches){ el('rightPanel').append(rules); el('leftPanel').prepend(networks); }
+  else el('rulesDialog').querySelector('.inside').append(rules, networks);
+  const small = [el('muteBtn'), el('labelsBtn'), el('resetCamBtn')];
+  if (phone.matches) el('helpDialog').querySelector('.tools').append(...small);
+  else el('helpBtn').before(...small);
+}
 
 // keyboard shortcuts
 document.addEventListener('keydown', (e) => {
-  // ignore if typing in a select or input
-  if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+  // leave the browser's own shortcuts, the lists and open dialogs alone
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'SELECT' || dialogs.some(d => d.open)) return;
   if (e.code === 'Space'){
+    if (e.target.closest('button, a')) return;    // here Space presses the button that has the focus
     e.preventDefault();
-    if (advanceResolver){ triggerAdvance(); }
-    else { firePing(state.picker.src, state.picker.dst); }
+    if (e.repeat) return;
+    if (advanceResolver) triggerAdvance();
+    else firePing(state.picker.src, state.picker.dst);
   }
   else if (e.key === 'b' || e.key === 'B'){ setMode('before'); }
   else if (e.key === 'a' || e.key === 'A'){ setMode('after'); }
-  else if (e.key === 'm' || e.key === 'M'){ document.getElementById('muteBtn').click(); }
+  else if (e.key === 'm' || e.key === 'M'){ el('muteBtn').click(); }
   else if (e.key === 'r' || e.key === 'R'){ resetCamera(); }
-  else if (e.key === 'l' || e.key === 'L'){ document.getElementById('labelsBtn').click(); }
+  else if (e.key === 'l' || e.key === 'L'){ el('labelsBtn').click(); }
   else if (e.key === 'c' || e.key === 'C'){ clearACLCounters(); }
   else if (e.key === 'f' || e.key === 'F'){ state.followPacket = !state.followPacket; }
-  else if (e.key === '?' || e.key === '/'){ document.getElementById('helpBtn').click(); }
-  else if (e.key === 'Escape'){ document.getElementById('helpDialog').classList.remove('show'); }
+  else if (e.key === '?' || e.key === '/'){ e.preventDefault(); el('helpDialog').showModal(); }
 });
 
-// Click anywhere on the stage advances during ACL eval
-renderer.domElement.addEventListener('click', () => {
-  if (advanceResolver) triggerAdvance();
+// On the scene, a tap asks for the next rule, and a drag or the wheel moves the camera
+let press = null;
+renderer.domElement.addEventListener('pointerdown', e => { press = { x:e.clientX, y:e.clientY, moved:false }; });
+window.addEventListener('pointermove', e => {
+  if (!press || press.moved || Math.hypot(e.clientX - press.x, e.clientY - press.y) < 8) return;
+  press.moved = true;
+  giveCamera();
 });
+window.addEventListener('pointerup', () => {
+  if (press && !press.moved) triggerAdvance();
+  if (press) state.lastUserInteractAt = performance.now();
+  press = null;
+});
+window.addEventListener('pointercancel', () => { press = null; });
+renderer.domElement.addEventListener('wheel', giveCamera, { passive:true });
 
 // =============================================================
-// 13 AUDIO (lazy WebAudio)
+// 13 AUDIO (lazy WebAudio, off until somebody turns it on)
 // =============================================================
 let audioCtx = null;
 function ensureAudio(){
@@ -1930,6 +1856,7 @@ function ensureAudio(){
 function tone({ freq=440, type='sine', dur=0.12, gain=0.06, slide=0 }){
   if (state.audioMuted) return;
   const ctx = ensureAudio(); if (!ctx) return;
+  if (ctx.state === 'suspended') ctx.resume();
   const o = ctx.createOscillator(); const g = ctx.createGain();
   o.type = type;
   o.frequency.setValueAtTime(freq, ctx.currentTime);
@@ -1945,98 +1872,246 @@ const sfx = {
   ping:   () => tone({ freq:880, type:'sine',     dur:0.20, gain:0.07 }),
   permit: () => tone({ freq:660, type:'sine',     dur:0.13, gain:0.06 }),
   thud:   () => tone({ freq:90,  type:'square',   dur:0.30, gain:0.10, slide:-30 }),
-  click:  () => tone({ freq:1200,type:'triangle', dur:0.04, gain:0.025 }),
 };
-// kick audio context on first interaction
-document.addEventListener('click', ensureAudio, { once:true });
-document.addEventListener('keydown', ensureAudio, { once:true });
 
 // =============================================================
 // 14 CAMERA BEHAVIOR
 // =============================================================
-const DEFAULT_CAM = { pos:new THREE.Vector3(14, 11, 22), tgt:new THREE.Vector3(0, 2, 4) };
-function resetCamera(){
-  state.userEngagedCam = false;
-  state.followPacket = false;
-  state.lastUserInteractAt = 0;
-  controls.autoRotate = true;
-  gsap.timeline()
-    .to(camera.position, { x:DEFAULT_CAM.pos.x, y:DEFAULT_CAM.pos.y, z:DEFAULT_CAM.pos.z, duration:0.8, ease:'power2.inOut' }, 0)
-    .to(controls.target, { x:DEFAULT_CAM.tgt.x, y:DEFAULT_CAM.tgt.y, z:DEFAULT_CAM.tgt.z, duration:0.8, ease:'power2.inOut' }, 0);
+// The camera frames the scene inside the part of the window that no panel covers, and sways a little around that view.
+// A drag gives it to the visitor. It comes back after 12 seconds, or with "Reset view".
+const RAD = Math.PI / 180;
+const LOOK = {    // in degrees: from the side, from above, and how far it sways to both sides
+  arc:       { az:38, el:30, sway:7 },
+  row:       { az:24, el:32, sway:7 },
+  horseshoe: { az:0,  el:38, sway:5 },
+  bow:       { az:0,  el:30, sway:5 },
+  read:      { az:20, el:16, sway:0 },
+};
+// what the camera looks at (x, y, z), from how far, from where, and how far off the middle of the window (ox, oy, in px)
+const rig = { x:0, y:2, z:4, dist:30, az:0, el:0.4, ox:0, oy:0, sway:0 };
+let ownAngle = null;    // the visitor's, from the last drag
+let aimTween = null;
+
+// The part of the window that is free. The bar and the side panels take their edges.
+// The controls and the card stand below or beside the scene, whichever leaves more of it.
+function freeRect(){
+  const r = { l:0, t:0, r:window.innerWidth, b:window.innerHeight };
+  const box = id => { const e = el(id); return e.offsetWidth && { l:e.offsetLeft, t:e.offsetTop, r:e.offsetLeft + e.offsetWidth, b:e.offsetTop + e.offsetHeight }; };
+  const area = q => Math.max(0, q.r - q.l) * Math.max(0, q.b - q.t);
+  const bar = box('topbar'), left = box('leftPanel'), right = box('rightPanel');
+  if (bar) r.t = bar.b;
+  if (left) r.l = left.r;
+  if (right) r.r = right.l;
+  ['bottomHud', 'beforeStats', 'readCard'].map(box).filter(Boolean).forEach(b => {
+    Object.assign(r, [{ ...r, b:b.t }, { ...r, l:b.r }, { ...r, r:b.l }].sort((p, q) => area(q) - area(p))[0]);
+  });
+  const edge = 12;
+  return { x:r.l + edge, y:r.t + edge, w:Math.max(80, r.r - r.l - 2 * edge), h:Math.max(80, r.b - r.t - 2 * edge) };
 }
 
-// auto-orbit handled by OrbitControls.autoRotate; this function checks for idle resume
+// Points in the scene that have to be in the picture. left, right, up: the px a label needs around its point.
+function pointsOf(view){
+  const [wide, up] = { tight:[82, 22], '':[94, 35], large:[110, 43] }[labelSize];
+  const pts = [];
+  const add = (x, y, z, left = 0, right = 0, up = 0) => pts.push({ x, y, z, left, right, up });
+  const box = ([x, y, z], w, h, d) => [-w, w].forEach(a => [-h, h].forEach(b => [-d, d].forEach(c => add(x + a, y + b, z + c))));
+  const label = ({ obj }) => add(obj.position.x, obj.position.y, obj.position.z, wide / 2, wide / 2, up);
+  if (view === 'read'){
+    box(ROUTER_POS, 1.0, 0.42, 0.7);
+    label(routerLabel);
+    [-1, 1].forEach(s => add(ROUTER_POS[0] + s * 1.15, ROUTER_POS[1] - 0.95, ROUTER_POS[2] + 0.7, 32, 32));    // the name of the port
+    add(0, 2.2, 1.6);                                   // the message waits here
+    if (!routerOnly){ box(SWITCH_POS, 1.6, 0.2, 0.5); label(switchLabel); }
+    return pts;
+  }
+  const after = state.mode === 'after', r = after ? 1.7 : 0.7;
+  SPOTS[layout()].forEach(([x, y, z], i) => {
+    for (let a = 0; a < 12; a++) add(x + r * Math.cos(a * Math.PI / 6), 0, z + r * Math.sin(a * Math.PI / 6));
+    const left = shape === 'arc' ? 24 : wide / 2;
+    add(x, y + labelHeight(DEVICES[i]), z, left, wide - left, up);
+  });
+  box(SWITCH_POS, 1.6, 0.2, 0.5);
+  label(switchLabel);
+  if (after){ box(ROUTER_POS, 1.0, 0.42, 0.7); label(routerLabel); }
+  return pts;
+}
+
+// The nearest place for the camera from which all of that fits into the free part, over the whole sway
+let labelSize = '';    // 'tight': names only, 'large': larger letters
+let routerOnly = false;   // little room next to the card: only the router is in the picture
+function viewFor(view){
+  const free = freeRect(), look = view === 'read' ? LOOK.read : LOOK[layout()];
+  const own = view === 'home' && ownAngle;
+  const az = own ? ownAngle.az : look.az * RAD, tilt = own ? ownAngle.el : look.el * RAD, sway = calm.matches ? 0 : look.sway * RAD;
+  const at = view === 'read' ? { x:0, y:2.6, z:1.6 } : { x:0, y:1.4, z:6 };
+  if (view === 'home'){
+    labelSize = free.h < (shape === 'arc' ? 400 : 310) ? 'tight' : free.w > 700 && free.h > 580 ? 'large' : '';
+    ['tight', 'large'].forEach(s => document.body.classList.toggle(s, s === labelSize));
+  }
+  else routerOnly = free.h < 300;
+  const pts = pointsOf(view);
+  const px = window.innerHeight / 2 / Math.tan(camera.fov * RAD / 2);
+  const sinE = Math.sin(tilt), cosE = Math.cos(tilt);
+  const bounds = dist => {
+    let l = 1e9, r = -1e9, t = 1e9, b = -1e9;
+    [az - sway, az, az + sway].forEach(a => {
+      const s = Math.sin(a), c = Math.cos(a);
+      pts.forEach(p => {
+        const x = p.x - at.x, y = p.y - at.y, z = p.z - at.z;
+        const deep = Math.max(0.5, dist - (x * s * cosE + y * sinE + z * c * cosE));
+        const sx = px * (x * c - z * s) / deep, sy = -px * (y * cosE - (x * s + z * c) * sinE) / deep;
+        l = Math.min(l, sx - p.left); r = Math.max(r, sx + p.right);
+        t = Math.min(t, sy - p.up); b = Math.max(b, sy);
+      });
+    });
+    return { l, r, t, b };
+  };
+  let near = 5, far = 110;
+  for (let i = 0; i < 24; i++){
+    const d = (near + far) / 2, q = bounds(d);
+    if (q.r - q.l > free.w || q.b - q.t > free.h) near = d; else far = d;
+  }
+  const q = bounds(far);
+  return { ...at, dist:far, az, el:tilt, sway,
+    ox: free.x + free.w / 2 - window.innerWidth / 2 - (q.l + q.r) / 2,
+    oy: free.y + free.h / 2 - window.innerHeight / 2 - (q.t + q.b) / 2 };
+}
+
+function aim(view, sec = 0.9){
+  takeCamera();
+  state.view = view;
+  const to = viewFor(view);
+  showLabels();
+  if (aimTween) aimTween.kill();
+  // the short way around
+  rig.az = to.az + Math.atan2(Math.sin(rig.az - to.az), Math.cos(rig.az - to.az));
+  if (sec && !calm.matches) aimTween = gsap.to(rig, { ...to, duration:sec, ease:'power2.inOut' });
+  else Object.assign(rig, to);
+  if (view === 'home'){ controls.minDistance = to.dist * 0.35; controls.maxDistance = to.dist * 1.6; }
+}
+
+function giveCamera(){
+  state.userEngagedCam = true;
+  state.lastUserInteractAt = performance.now();
+  if (aimTween) aimTween.kill();
+}
+// Takes the camera back from where the visitor left it
+function takeCamera(){
+  if (!state.userEngagedCam) return;
+  state.userEngagedCam = false;
+  controls.enableDamping = false; controls.update(); controls.enableDamping = true;    // drops the rest of the last swing
+  const d = camera.position.clone().sub(controls.target), dist = d.length();
+  ownAngle = { az:Math.atan2(d.x, d.z), el:Math.asin(d.y / dist) };
+  Object.assign(rig, controls.target, { dist, ...ownAngle, sway:0 });
+}
+function resetCamera(){
+  takeCamera();
+  ownAngle = null;
+  state.followPacket = false;
+  aim(state.view);
+}
+
 function autoOrbit(){
-  if (state.busy) return;
-  if (state.userEngagedCam &&
-      state.lastUserInteractAt > 0 &&
-      performance.now() - state.lastUserInteractAt > 12000){
-    state.userEngagedCam = false;
-    controls.autoRotate = true;
+  if (state.busy || press) return;
+  if (state.userEngagedCam && performance.now() - state.lastUserInteractAt > 12000){
+    takeCamera();
+    ownAngle = null;
+    aim('home', 2.5);
   }
 }
 
 // packet-follow camera
-function followPacketCam(){
-  if (!state.followPacket || state.activePackets.length === 0) return;
+let following = false;
+function followPacketCam(dt){
   const p = state.activePackets[0];
-  if (!p.alive) return;
-  const target = p.head.position;
-  const desired = target.clone().add(new THREE.Vector3(2, 1.5, 2));
-  camera.position.lerp(desired, 0.06);
-  controls.target.lerp(target, 0.08);
+  if (!state.followPacket || !p || state.view !== 'home' || state.userEngagedCam){
+    if (following){ following = false; if (state.view === 'home' && !state.userEngagedCam) aim('home'); }
+    return;
+  }
+  following = true;
+  if (aimTween) aimTween.kill();
+  const k = 1 - Math.exp(-4 * dt), to = p.head.position;
+  rig.x += (to.x - rig.x) * k; rig.y += (to.y - rig.y) * k; rig.z += (to.z - rig.z) * k;
+  rig.dist += (12 - rig.dist) * k;
+}
+
+function placeCamera(dt){
+  if (state.userEngagedCam) controls.update();
+  else {
+    const az = rig.az + rig.sway * Math.sin(state.clock * 0.25), out = Math.cos(rig.el) * rig.dist;
+    controls.target.set(rig.x, rig.y, rig.z);
+    camera.position.set(rig.x + Math.sin(az) * out, rig.y + Math.sin(rig.el) * rig.dist, rig.z + Math.cos(az) * out);
+    camera.lookAt(controls.target);
+  }
+  camera.setViewOffset(window.innerWidth, window.innerHeight, -rig.ox, -rig.oy, window.innerWidth, window.innerHeight);
+  // the same haze from every distance
+  scene.fog.density = 0.54 / camera.position.distanceTo(controls.target);
 }
 
 // =============================================================
 // 15 RESIZE & RAF LOOP
 // =============================================================
-window.addEventListener('resize', () => {
-  const w = window.innerWidth, h = window.innerHeight;
-  camera.aspect = w / h;
-  camera.updateProjectionMatrix();
-  renderer.setSize(w, h);
-  composer.setSize(w, h);
-  bloom.resolution.set(w / 2, h / 2);
-  css2d.setSize(w, h);
+// Only the window decides, so the devices don't move when a panel opens
+function shapeFor(w, h){
+  if (h < 480) return (w - 316) / (h - 64) < 1.6 ? 'horseshoe' : 'bow';    // the controls take 316 px at the left
+  return w / h < 1.05 ? 'horseshoe' : 'arc';
+}
+function relayout(){
+  placeParts();
+  setSizes();
+  const best = shapeFor(window.innerWidth, window.innerHeight);
+  if (best !== shape){ shape = best; placeDevices(); }
+  document.body.classList.toggle('flags', shape === 'arc');
+  aim(state.view, 0);
+}
+window.addEventListener('resize', relayout);
+// The scene moves over when a panel changes its size, for example when the result takes two lines
+let lastFree = null;
+const panelWatch = new ResizeObserver(() => {
+  const free = freeRect(), was = lastFree;
+  lastFree = free;
+  if (was && !state.userEngagedCam && ['x', 'y', 'w', 'h'].some(k => Math.abs(free[k] - was[k]) > 16)) aim(state.view, 0.5);
 });
 
+let raf = 0;
 let lastT = performance.now();
+let flow = 0;    // how far the light in the trunk cable has run
 function loop(){
-  requestAnimationFrame(loop);
+  raf = requestAnimationFrame(loop);
   const now = performance.now();
   const dtRaw = Math.min(0.05, (now - lastT) / 1000);
   lastT = now;
-  const dt = dtRaw * state.timeScale;
-  const tSec = now * 0.001;
+  if (!calm.matches){
+    state.clock += dtRaw;
+    flow += dtRaw * state.timeScale;
+  }
 
   // update packets
   for (const p of state.activePackets) p.updatePosition();
 
-  // trunk shader
-  if (trunkCable && trunkCable.material.uniforms){
-    trunkCable.material.uniforms.uTime.value = tSec * state.timeScale;
-  }
-  // device auras
-  DEVICES.forEach(d => {
-    const dm = deviceMeshes[d.id];
-    if (dm.aura && dm.aura.material.uniforms){
-      dm.aura.material.uniforms.uTime.value = tSec;
-    }
-  });
-
-  // Before mode auto-broadcast
-  tickBeforeMode(dtRaw);
-  updateBeforeStats(tSec, dtRaw);
+  // trunk shader and device auras
+  trunkCable.material.uniforms.uTime.value = flow;
+  DEVICES.forEach(d => { deviceMeshes[d.id].aura.material.uniforms.uTime.value = state.clock; });
 
   // camera
   autoOrbit();
-  followPacketCam();
-  controls.update();
+  followPacketCam(dtRaw);
+  placeCamera();
 
   // render
   composer.render();
   css2d.render(scene, camera);
 }
+// Nobody sees a hidden tab, so nothing is drawn there and no time passes
+document.addEventListener('visibilitychange', () => {
+  cancelAnimationFrame(raf);
+  if (document.hidden) gsap.ticker.sleep();
+  else {
+    lastT = performance.now();
+    gsap.ticker.wake();
+    loop();
+  }
+});
 
 // =============================================================
 // 16 INIT
@@ -2046,19 +2121,18 @@ function init(){
   buildDeviceList();
   buildSelects();
   renderACLList();
-  refreshDevListActive();
   runSelfCheck();
-  // Start in After mode (default state)
-  state.mode = 'after';
-  // ensure VLAN rings visible at start
-  DEVICES.forEach(d => {
-    vlanRingMeshes[d.id].scale.set(1,1,1);
-    deviceMeshes[d.id].aura.material.uniforms.uOpacity.value = 0.7;
-  });
-  loop();
+  nameSwitch();
+  DEVICES.forEach(d => { deviceMeshes[d.id].aura.material.uniforms.uOpacity.value = 0.7; });
+  placeDevices();
+  ready();
+  relayout();
+  ['topbar', 'leftPanel', 'rightPanel', 'bottomHud', 'beforeStats', 'readCard'].forEach(id => panelWatch.observe(el(id)));
+  if (!document.hidden) loop();
 }
 init();
 
+}
 </script>
 </body>
 </html>
