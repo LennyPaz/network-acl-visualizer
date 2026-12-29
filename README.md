@@ -1,66 +1,36 @@
 # Six networks, one router, in 3D
 
-Pick two devices, press Ping, and watch a Cisco router read its rules line by line and decide.
+A small office network in 3D, for anyone who wants to see how a router’s access lists (ACLs) work. Pick two devices, press Ping, and watch the router read its rules line by line.
 
-I built this network in Cisco Packet Tracer first, for LIS 4488 (Network Administration for the Information Professional) at Florida State University in spring 2026. This page shows it in 3D. It's a simulation in the browser, and nothing in it is a real network.
+[![The router reads the list for messages from Guest. Rule 20 fits, so the message to Finance stops there.](docs/ping.jpg)](https://lennypaz.github.io/network-acl-visualizer/)
 
-How I built it: [LennyPaz.com](https://lennypaz.com/work/network-rules/)
+**[Try it in your browser](https://lennypaz.github.io/network-acl-visualizer/)**
 
-## What it shows
+This was my part of a team project for LIS 4488 at Florida State University in spring 2026. I planned the network in Cisco Packet Tracer first and then programmed this page. It’s a simulation. The addresses are examples, and this isn’t FSU’s network.
 
-- Six networks (VLANs) on one Cisco 2960 switch, with one cable to a Cisco 2911 router. This is called router on a stick.
-- Four extended access lists (ACLs), each checked when a message comes in to the router from its network. Management and Servers have no list.
-- How the router reads a list: from the top, and the first rule that fits decides.
-- Why a failed ping doesn't prove much. Of the 30 possible pings, 16 work. In 8, the router stops the message and tells the sender ("Destination host unreachable"). In 6, the message arrives and the reply is stopped, so the sender only sees "Request timed out".
-- Before: the same six devices on one hub, which copies every message to all the others.
+## What you can do
 
-Every time the page loads, it checks its rules against a table of all 30 pings and writes the result to the browser console.
+- Ping from any of the six devices to any other. If the sender’s network has a list, the router reads it from the top, and the first rule that fits decides.
+- See why a failed ping doesn’t prove much. Of the 30 possible pings, 16 work. In 8 the router stops the message. In 6 the message arrives and a rule stops the reply.
+- Read the four access lists next to the scene. A counter next to each rule shows how often it matched.
+- Press Before to put the same six devices on one hub, which copies every message to all the others.
+- Drag to turn the scene, and scroll or pinch to zoom. Space pings or goes to the next rule, and `?` lists the other keys.
 
-Every network except Guest can still reach Management. That's what I'd close next.
+## How it’s built
+
+- One file, `index.html`, in plain JavaScript. There’s no build step.
+- Three.js r128 draws the scene and GSAP moves it.
+- The network: six VLANs on one Cisco 2960 switch, one trunk cable to a Cisco 2911 router (router on a stick), and four extended access lists. Management and Servers have no list.
+- Every time the page loads, it checks its rules against a table of all 30 pings and writes the result to the browser console.
+
+Every network except Guest can still reach Management. That’s what I’d close next.
 
 ## How to run it
 
-1. Download this repository.
-2. Open `index.html` in a browser.
-
-There's nothing to install or build. You need an internet connection, because Three.js r128, GSAP and the fonts load from the web.
-
-## Controls
-
-| Key | What it does |
-|---|---|
-| Space | Ping, or go to the next rule |
-| B / A | Before / After |
-| M | Sound on or off |
-| R | Reset the view |
-| L | Labels on or off |
-| C | Set the counters to 0 |
-| F | Camera follows the message, on or off |
-| ? | Help |
-
-Drag to turn the scene, and scroll or pinch to zoom. While the router reads its rules, a click or a tap on the scene goes to the next one.
-
-## The network
-
-```
-        [Cisco 2911 router]
-                 |
-                 | G0/0, one trunk cable (802.1Q)
-                 |
-        [Cisco 2960 switch]
-       /   /    |    |    \   \
-   Mgmt Finance Sales Staff Server Guest
+```bash
+git clone https://github.com/LennyPaz/network-acl-visualizer.git
 ```
 
-| VLAN | Name | Subnet |
-|---|---|---|
-| 10 | Management | 10.10.10.0/24 |
-| 20 | Finance | 10.10.20.0/24 |
-| 30 | Sales | 10.10.30.0/24 |
-| 40 | Staff | 10.10.40.0/24 |
-| 50 | Servers | 10.10.50.0/24 |
-| 60 | Guest | 10.10.60.0/24 |
+Open `index.html` in a browser. There’s nothing to install. You need an internet connection, because Three.js, GSAP and the fonts load from the web.
 
-## Author
-
-Lenny Paz, Florida State University
+How I planned and tested the network: [Six networks, one router on LennyPaz.com](https://LennyPaz.com/work/network-rules/)
